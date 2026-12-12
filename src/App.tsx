@@ -29,6 +29,7 @@ import { selectWinner } from "./raffle/winnerSelection";
 import type { Point, RaffleSession } from "./types";
 
 const INITIAL_DURATION_MS = 30000;
+const CAT_TOP_INSET = 2;
 const LOCKED_STATES = new Set([
   "EXPLORING",
   "WINNER_FOUND",
@@ -101,7 +102,7 @@ export default function App() {
     if (!tile) return null;
     return {
       x: tile.x + tile.w / 2 - CAT_WIDTH / 2,
-      y: tile.y + tile.h / 2 - CAT_HEIGHT / 2,
+      y: tile.y + CAT_TOP_INSET,
     };
   }, []);
 
@@ -151,7 +152,7 @@ export default function App() {
       if (winnerTile) {
         positionCat(
           winnerTile.x + winnerTile.w / 2 - CAT_WIDTH / 2,
-          winnerTile.y + winnerTile.h / 2 - CAT_HEIGHT / 2,
+          winnerTile.y + CAT_TOP_INSET,
         );
         setFlipped(false);
       }
@@ -167,7 +168,7 @@ export default function App() {
     lastLayoutKey.current = key;
     positionCat(
       tile.x + tile.w / 2 - CAT_WIDTH / 2,
-      tile.y + tile.h / 2 - CAT_HEIGHT / 2,
+      tile.y + CAT_TOP_INSET,
     );
     setFlipped(false);
   }, [

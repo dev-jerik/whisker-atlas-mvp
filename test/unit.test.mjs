@@ -500,8 +500,8 @@ test("layout: empty input and long-name metrics", () => {
   assert.equal(fontFor("A".repeat(40)), 12);
   assert.equal(long.fontSize, 12);
   assert.equal(long.width, 332);
-  assert.equal(CAT_WIDTH, 76);
-  assert.equal(CAT_HEIGHT, 62);
+  assert.equal(CAT_WIDTH, 40);
+  assert.equal(CAT_HEIGHT, 32);
 });
 
 test("draw presets include the 15s minimum and the supported ladder", () => {

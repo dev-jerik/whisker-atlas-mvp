@@ -296,8 +296,8 @@ button {
   top: 0;
   left: 0;
   z-index: 30;
-  width: 76px;
-  height: 62px;
+  width: 40px;
+  height: 32px;
   pointer-events: none;
   transform: translate3d(-9999px, -9999px, 0);
   will-change: transform;
