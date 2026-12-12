@@ -434,8 +434,9 @@ export default function App() {
         </div>
       </header>
 
-      <WinnerBanner
-        state={session.state}
+      <div className="stage">
+        <WinnerBanner
+          state={session.state}
         winner={
           session.currentWinnerId
             ? participantById.get(session.currentWinnerId) ?? null
@@ -500,6 +501,7 @@ export default function App() {
           onReset={handleReset}
           onDurationChange={(ms) => dispatch({ type: "SET_DURATION", durationMs: ms })}
         />
+      </div>
       </div>
     </div>
   );

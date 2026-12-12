@@ -14,10 +14,10 @@ top/bottom padding around the name.
 3. Adjust the cat to 32x26 so it still sits at the top above the name, and
    update constants/CSS/tests. Done — constants/CSS/tests agree; build passes.
 4. Run typecheck, unit tests, and build. Done — 21 tests passing; clean build.
-5. Commit/push and let GitHub Actions deploy. In progress — commit/push and
-   watch the deploy run.
-6. Verify live and report. Pending — live coupon/padding/cat/name clearance,
-   then report.
+5. Commit/push and let GitHub Actions deploy. Done — commit 635403a;
+   workflow run 48993098585 success; live redeployed.
+6. Verify live and report. Done — live: cards 110x80 with padding 10/14,
+   name 30–51 px inside, cat 32x26 with 2 px inset and 1 px above the name.
 
 ## Resume rule
 

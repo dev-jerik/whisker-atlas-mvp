@@ -135,9 +135,13 @@ button {
   background: #c9e9ff;
 }
 
-/* Winner banner — reserved, collapses when inactive */
+/* Winner banner — overlays the playground without resizing it */
 .banner {
-  flex: 0 0 auto;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 35;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -162,6 +166,8 @@ button {
   opacity: 1;
   transform: translateY(0);
   border-bottom-color: rgba(43, 26, 18, 0.18);
+  background: rgba(255, 249, 236, 0.98);
+  box-shadow: 0 8px 20px rgba(10, 25, 15, 0.18);
 }
 
 .banner__text {
@@ -195,16 +201,26 @@ button {
   flex: 0 0 auto;
 }
 
-/* Workspace: playground + controls */
+/* Stage + workspace: playground viewport stays fixed */
+.stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
 .workspace {
   flex: 1 1 auto;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  position: relative;
+  display: block;
 }
 
 .playground {
   position: relative;
+  width: 100%;
+  height: 100%;
   min-height: 0;
   overflow: hidden;
   isolation: isolate;
@@ -503,13 +519,50 @@ button {
   }
 }
 
-/* Controls panel */
+/* Floating menu inside the playground */
+.menu {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  right: 16px;
+  width: 340px;
+  z-index: 40;
+}
+
 .controls {
-  min-height: 0;
+  height: 100%;
   overflow: auto;
   padding: 16px;
   background: rgba(255, 249, 236, 0.98);
-  border-left: 3px solid var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 10px 24px rgba(10, 25, 15, 0.28);
+}
+
+.menu__toggle {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 41;
+  min-height: 42px;
+  padding: 0 20px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #d8b98a;
+}
+
+.menu__toggle:hover {
+  background: #fffdf6;
+}
+
+.menu__toggle:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #d8b98a;
 }
 
 .panel {

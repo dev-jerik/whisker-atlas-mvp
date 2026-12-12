@@ -13,9 +13,10 @@ bit big.
 3. Reduce the cat size. Done — 76x62 in CSS and CAT_WIDTH/HEIGHT; test
    assertions updated.
 4. Run typecheck, unit tests, and build. Done — 21 tests passing; clean build.
-5. Commit/push and let GitHub Actions deploy. In progress — commit/push and
-   watch the deploy run.
-6. Verify live and report. Pending — live DOM/screenshot, then report.
+5. Commit/push and let GitHub Actions deploy. Done — commit 4445e59;
+   workflow run 48991464972 success; live redeployed.
+6. Verify live and report. Done — live: textarea rows 5, 123 px tall, padding
+   8x10, radius 0; cat 76x62; 12 coupons, 0 overlaps.
 
 ## Resume rule
 

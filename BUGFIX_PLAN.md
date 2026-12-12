@@ -16,11 +16,14 @@ START_DRAW.
    tests. Done — coupon highlight now gated on the revealed states; helper +
    regression test added.
 3. Run typecheck, unit tests, and build. Done — 21 tests passing; clean build.
-4. Commit/push and let GitHub Actions deploy. In progress — commit/push and
-   watch the deploy run.
+4. Commit/push and let GitHub Actions deploy. Done — commit 358bcdf;
+   workflow run 48990799116 success; live redeployed.
 5. Verify live: first highlight ≈ first banner and cat is on the winner; Next
-   Draw/completion still work. Pending.
-6. Report root cause, fix, tests, and live verification to Boss Jerik. Pending.
+   Draw/completion still work. Done — live: highlight and banner both 15,167 ms,
+   cat 0 px (before: 133 ms vs 15,063 ms, cat 333 px). Next Draw clears the
+   highlight, 11 coupons, 1 won.
+6. Report root cause, fix, tests, and live verification to Boss Jerik. Done —
+   final report.
 
 ## Resume rule
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { RaffleMode, RaffleSession } from "../types";
 import { DRAW_PRESETS } from "../raffle/drawController";
 import { ListEditor } from "./ListEditor";
@@ -43,6 +44,12 @@ export function Controls({
   onReset,
   onDurationChange,
 }: ControlsProps) {
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    setOpen(session.state !== "EXPLORING");
+  }, [session.state]);
+
   const canStart =
     session.state === "READY" &&
     !dirty &&
@@ -50,7 +57,9 @@ export function Controls({
     session.eligibleIds.length > 0;
 
   return (
-    <aside className="controls" aria-label="Raffle controls">
+    <div className="menu">
+      {open && (
+        <aside className="controls" aria-label="Raffle controls">
       {session.state === "SETUP" && (
         <div className="panel">
           <div className="panel__head">
@@ -238,5 +247,14 @@ export function Controls({
         </div>
       )}
     </aside>
+      )}
+      <button
+        type="button"
+        className="menu__toggle"
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? "Close" : "Menu"}
+      </button>
+    </div>
   );
 }

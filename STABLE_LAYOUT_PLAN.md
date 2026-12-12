@@ -13,10 +13,10 @@ After a winner is determined, the remaining layout must not reshuffle either.
    the remaining coupons in place. Done — full-list layout; display filters and
    scales; draw/winner stable; winner removal keeps positions.
 3. Update tests/build. Done — 23 tests passing; clean build.
-4. Commit/push and let GitHub Actions deploy. In progress — commit/push and
-   watch the deploy run.
-5. Verify live and report. Pending — live draw/winner/next-draw order and
-   positions, then report.
+4. Commit/push and let GitHub Actions deploy. Done — commit f8eed7c;
+   workflow run 48993865376 success; live redeployed.
+5. Verify live and report. Done — draw: 0 position changes; winner: order
+   same; Next Draw: winner removed, remaining order stable.
 
 ## Resume rule
 
