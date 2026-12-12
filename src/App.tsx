@@ -24,6 +24,7 @@ import {
   MIN_DRAW_MS,
 } from "./raffle/raffleReducer";
 import { inspectNames, parseParticipants } from "./raffle/participants";
+import { isCouponWinner } from "./raffle/reveal";
 import { selectWinner } from "./raffle/winnerSelection";
 import type { Point, RaffleSession } from "./types";
 
@@ -451,7 +452,7 @@ export default function App() {
                   (session.catState === "THINKING" ||
                     session.catState === "WINNER_IDLE")
                 }
-                winner={session.currentWinnerId === tile.id}
+                winner={isCouponWinner(session.state, session.currentWinnerId, tile.id)}
               />
             );
           })}

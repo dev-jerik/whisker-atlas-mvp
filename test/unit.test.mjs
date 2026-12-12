@@ -31,6 +31,7 @@ import {
   fontFor,
   scatterCoupons,
 } from "../src/layout/couponLayout.ts";
+import { isCouponWinner, isWinnerRevealed } from "../src/raffle/reveal.ts";
 
 const people = (names) =>
   names.map((name, index) => ({ id: `p${index}`, name }));
@@ -511,4 +512,23 @@ test("draw presets include the 15s minimum and the supported ladder", () => {
   );
   assert.ok(MIN_VISIT_PAUSE_MS < MAX_VISIT_PAUSE_MS);
   assert.ok(FINAL_TOLERANCE_MS > 0);
+});
+
+test("reveal: the winning coupon stays hidden until the cat arrives", () => {
+  const winnerId = "p1";
+  assert.equal(isWinnerRevealed("READY"), false);
+  assert.equal(isWinnerRevealed("EXPLORING"), false);
+  assert.equal(isCouponWinner("EXPLORING", winnerId, winnerId), false);
+  assert.equal(isCouponWinner("EXPLORING", winnerId, "p0"), false);
+
+  assert.equal(isWinnerRevealed("WINNER_FOUND"), true);
+  assert.equal(isCouponWinner("WINNER_FOUND", winnerId, winnerId), true);
+  assert.equal(isCouponWinner("WINNER_FOUND", winnerId, "p0"), false);
+
+  assert.equal(isWinnerRevealed("WAITING_FOR_NEXT_DRAW"), true);
+  assert.equal(isCouponWinner("WAITING_FOR_NEXT_DRAW", winnerId, winnerId), true);
+
+  assert.equal(isWinnerRevealed("COMPLETED"), true);
+  assert.equal(isCouponWinner("COMPLETED", winnerId, winnerId), true);
+  assert.equal(isCouponWinner("COMPLETED", null, winnerId), false);
 });
