@@ -161,6 +161,15 @@ button {
   opacity: 0.4;
 }
 
+/* The winner-handling mode is configured in the setup panel; on narrow
+   screens keep the topbar to one line so opening/closing it cannot resize
+   the playground. */
+@media (max-width: 640px) {
+  .stats .pill {
+    display: none;
+  }
+}
+
 /* Pills */
 .pill {
   display: inline-flex;

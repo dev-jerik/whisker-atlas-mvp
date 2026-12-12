@@ -111,6 +111,12 @@ export default function App() {
   const historyLabel = `${session.winnerHistory.length} ${
     session.winnerHistory.length === 1 ? historyNoun : `${historyNoun}s`
   }`;
+  const showModeInTopbar =
+    session.state === "SETUP" || session.state === "READY";
+  const showHistoryInTopbar =
+    session.state === "WINNER_FOUND" ||
+    session.state === "WAITING_FOR_NEXT_DRAW" ||
+    session.state === "COMPLETED";
 
   const previousWinnerIds = useMemo(
     () => getVisiblePreviousWinnerIds(session),
@@ -602,19 +608,26 @@ export default function App() {
           </div>
         </div>
         <div className="stats">
-          <span className={`pill pill--${session.winnerHandling}`}>
-            {session.winnerHandling === "keep" ? "Keep Winner" : "Remove Winner"}
-          </span>
+          {showModeInTopbar && (
+            <span className={`pill pill--${session.winnerHandling}`}>
+              {session.winnerHandling === "keep" ? "Keep Winner" : "Remove Winner"}
+            </span>
+          )}
           <span>
             {session.winnerHandling === "keep"
               ? session.participants.length
-              : session.eligibleIds.length}{" "}
+              : session.eligibleIds.length}
+            {" "}
             in draw
           </span>
-          <span className="stats__sep" aria-hidden="true">
-            ·
-          </span>
-          <span>{historyLabel}</span>
+          {showHistoryInTopbar && (
+            <>
+              <span className="stats__sep" aria-hidden="true">
+                ·
+              </span>
+              <span>{historyLabel}</span>
+            </>
+          )}
         </div>
       </header>
 
