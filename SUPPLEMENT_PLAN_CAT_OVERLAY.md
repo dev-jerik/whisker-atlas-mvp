@@ -25,7 +25,7 @@
 
 ## Implementation
 
-- Shared `Overlay` component: backdrop blur (6px) + dim, focus trap, Escape handling, background blocking, and stack-aware Escape for nested dialogs.
+- Shared `Overlay` component: backdrop blur (6px) + 26–40% dim, 0.25s fade-in, focus trap, Escape handling, background blocking, and stack-aware Escape for nested dialogs.
 - Menu, winner announcement, and confirmation dialogs use the shared overlay; foreground panels are opaque and sharp, and all overlays are absolutely positioned so the playground never resizes.
 - Cat art is a side/three-quarter body (body ellipse 176×84 in a 240×200 viewBox) with a front-facing face; whole-sprite flipping was removed. Cat container increased to 40×34 so facial features remain visible at gameplay scale.
 - `CAT_WIDTH`/`CAT_HEIGHT` updated to 40/34 and the unit test assertions updated.
@@ -36,6 +36,7 @@
 - `npm test`: 30/30 passing.
 - `npm run build`: passing (typecheck + Vite production build).
 - Desktop 1440×900: menu and winner overlays blur/dim the playground; playground, coupon positions, and cat geometry stay stable; winner banner is centered (680×204) and opaque; Next Draw removes the winner, closes the overlay, and keeps the remaining coupon positions; focus is trapped and moves to Next Draw; background clicks are blocked; no console errors.
+- Live desktop (GitHub Pages): new bundle confirmed with the 40×34 cat and 88×42 body; winner overlay centered, Next Draw focus, and 12→11 coupons after Next Draw.
 - Mobile 390×844: menu 350×574 fits the viewport with no horizontal overflow; winner banner 350×188 is centered and within the viewport; Next Draw leaves the playground and remaining coupon positions unchanged; no console errors.
 - Nested dialogs: confirmation stacks above the menu, blurs the playground, blocks background clicks, and Escape closes only the confirmation (the menu remains open).
 - Reduced motion: `prefers-reduced-motion: reduce` collapses the banner transition to ~0s.
