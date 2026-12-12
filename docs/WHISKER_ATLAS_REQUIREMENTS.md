@@ -279,6 +279,17 @@ These are initial product defaults. The duration list may be adjusted during imp
 | FR-083 | Must | The final remaining participant must be selected as the final winner through the same draw flow. |
 | FR-084 | Must | Once the final winner is announced, the raffle must transition to `COMPLETED`. |
 
+### 6.10 Presentation and portrait effects
+
+| ID | Priority | Requirement |
+|---|---|---|
+| FR-085 | Must | When the menu is open or the winner announcement is showing, the playground must display portrait effects on the cat portrait (a spotlight, warm glow, and gentle pulse) so the cat remains the visual focus. |
+
+**Acceptance criteria:**
+- The cat portrait shows the spotlight, glow, and pulse when the menu is open or the winner announcement is showing.
+- The effects stop when neither the menu nor the announcement is showing.
+- The effects do not move, resize, or overlap the coupons; the playground viewport and coupon positions stay stable.
+
 ## 7. Non-functional requirements
 
 ### 7.1 Performance and animation

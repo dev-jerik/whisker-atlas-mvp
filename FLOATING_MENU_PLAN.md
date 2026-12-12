@@ -30,13 +30,26 @@ the draw starts; the winner banner should not resize the playground.
 10. Verify live and report. Done — live: menu centered/translucent; banner/
     Next Draw centered/stacked; playground/positions stable.
 11. Move the menu toggle to a topbar-left button outside the playground; show
-    an X icon while open. In progress — done when: live button is top-left
-    outside the playground, shows Menu/X, toggles the panel, playground stable.
-12. Dim the playground overlay while the menu is open. Pending — done when:
-    live dim overlay is visible, menu panel sits above, playground stable.
-13. Update tests/build. Pending — done: 23+ tests pass; clean build.
-14. Commit/push and deploy. Pending — done: workflow green.
-15. Verify live and report. Pending — done: live check.
+    an X icon while open. Done — live: button at 20,17 (40×40) above the
+    playground at y76; X when open / menu icon when closed; panel toggles;
+    playground 1536×532 constant; coupon positions unchanged.
+12. Dim the playground overlay while the menu is open. Done — live: playground
+    gets is-menu-open and a z-index-20 dim pseudo-element; close removes it;
+    playground/positions stable.
+13. Update tests/build. Done — 23 tests pass; clean build.
+14. Commit/push and deploy. Done — commit f67eb92; workflow run 49024540849
+    success; live redeployed.
+15. Verify live and report. Done — live: top-left button, X/Menu, dim overlay,
+    panel toggle, playground/positions stable.
+16. Add the portrait-effects requirement to the requirements docs (menu or
+    announcement showing). Done — documented in
+    `docs/WHISKER_ATLAS_REQUIREMENTS.md` as FR-085 with acceptance criteria,
+    and reflected in the project brief and README.
+17. Implement portrait effects on the cat portrait when the menu or announcement
+    is showing. In progress — done when: live effects visible; playground stable.
+18. Update tests/build. Pending — done: 23+ tests pass; clean build.
+19. Commit/push and deploy. Pending — done: workflow green.
+20. Verify live and report. Pending — done: live check.
 
 ## Resume rule
 

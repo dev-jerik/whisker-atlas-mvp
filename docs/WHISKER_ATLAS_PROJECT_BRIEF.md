@@ -66,6 +66,8 @@ The MVP is designed for one person operating the raffle on one device.
 - Only a destination arrival counts as a visit.
 - The cat can revisit coupons.
 - The cat stays on the winner coupon until the user proceeds.
+- When the menu is open or the winner announcement is showing, the cat portrait
+  gets a spotlight, warm glow, and gentle pulse in the playground.
 
 ### Clear progression
 
@@ -97,6 +99,7 @@ The MVP is designed for one person operating the raffle on one device.
 | Winner | Randomly selected before exploration, independently of cat movement. |
 | Draw duration | User-configurable per draw; minimum 15 seconds; includes travel and pauses. |
 | Announcement | Dedicated winner banner outside the playground. |
+| Presentation | Cat portrait spotlight, glow, and pulse when the menu or announcement is showing. |
 | Progression | Manual Next Draw action. |
 | Raffle completion | Completed message after all entries have won. |
 | Reset | Clear entries and reset winners, visits, timers, and progress. |
