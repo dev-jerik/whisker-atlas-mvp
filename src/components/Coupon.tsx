@@ -7,14 +7,22 @@ interface CouponProps {
   layout: LayoutTile | null;
   active: boolean;
   winner: boolean;
+  previousWinner: boolean;
 }
 
-export function Coupon({ id, name, layout, active, winner }: CouponProps) {
+export function Coupon({
+  id,
+  name,
+  layout,
+  active,
+  winner,
+  previousWinner,
+}: CouponProps) {
   const metrics = couponMetrics(name);
 
   return (
     <div
-      className={`coupon${active ? " is-active" : ""}${winner ? " is-winner" : ""}`}
+      className={`coupon${active ? " is-active" : ""}${winner ? " is-winner" : ""}${previousWinner ? " is-previous-winner" : ""}`}
       data-id={id}
       style={
         layout
@@ -34,6 +42,14 @@ export function Coupon({ id, name, layout, active, winner }: CouponProps) {
       }
     >
       <span className="coupon__name">{name}</span>
+      {previousWinner && (
+        <>
+          <span className="coupon__badge" aria-hidden="true">
+            ★
+          </span>
+          <span className="sr-only">Previous winner</span>
+        </>
+      )}
     </div>
   );
 }

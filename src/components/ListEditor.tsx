@@ -6,8 +6,6 @@ interface ListEditorProps {
   tooMany: boolean;
   onDraftChange: (value: string) => void;
   onCommit: () => void;
-  onClear: () => void;
-  onLoadDemo: () => void;
 }
 
 export function ListEditor({
@@ -18,13 +16,11 @@ export function ListEditor({
   tooMany,
   onDraftChange,
   onCommit,
-  onClear,
-  onLoadDemo,
 }: ListEditorProps) {
   return (
     <div className="editor">
       <label className="field">
-        <span className="field__label">Participants, one per line</span>
+        <span className="field__label">Bulk replace list, one per line</span>
         <textarea
           className="textarea"
           value={draft}
@@ -54,18 +50,13 @@ export function ListEditor({
           onClick={onCommit}
           disabled={!dirty}
         >
-          Update list
-        </button>
-        <button type="button" className="btn btn--ghost" onClick={onClear}>
-          Clear entries
-        </button>
-        <button type="button" className="btn btn--ghost" onClick={onLoadDemo}>
-          Load demo
+          Replace list
         </button>
       </div>
 
       <p className="hint">
-        Duplicate names stay separate entries. Up to 200 names.
+        Replacing the list is available before the first draw. Duplicate names
+        stay separate entries. Up to 200 names.
       </p>
     </div>
   );

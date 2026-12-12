@@ -1,10 +1,12 @@
 # Whisker Atlas — Product Requirements Specification
 
-**Document status:** Finalized baseline for MVP  
+**Document status:** Finalized baseline for MVP + supplement  
 **Product:** Whisker Atlas  
 **Document type:** Functional and non-functional requirements  
-**Version:** 1.0  
+**Version:** 1.1  
 **Date:** 2026-12-12
+
+This version incorporates the additional UI/UX, draw-timing visibility, and winner-handling requirements. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place.
 
 ---
 
@@ -23,7 +25,7 @@ This document defines the MVP behavior and implementation constraints. It is int
 3. Make participant entries easy to create, review, and clear.
 4. Support both a clearly identified demo mode and a separate actual raffle mode.
 5. Allow the user to configure the duration of each draw.
-6. Support multiple sequential draws without allowing a participant to win more than once in the same raffle.
+6. Support multiple sequential draws with a global winner-handling mode: Remove Winner (one win per participant) or Keep Winner (second-chance repeat wins allowed).
 7. Run entirely in the browser without a backend or runtime external service.
 
 ## 3. MVP scope
@@ -38,10 +40,13 @@ This document defines the MVP behavior and implementation constraints. It is int
 - Random destination visits, including revisits.
 - Independent random winner selection before exploration.
 - Configurable per-draw duration, with 15 seconds as the minimum.
+- No visible countdown, remaining-time value, or time-based progress bar during an active draw.
+- Global winner-handling mode selected once per raffle session: Remove Winner or Keep Winner.
+- Dedicated participant management before a draw: add, edit, and remove individual names.
 - Separate winner announcement banner.
 - Manual progression using a **Next Draw** action.
-- Removal of each winner from the eligible pool after the draw.
-- Completion state after all participants have won.
+- Conditional winner removal: Remove Winner mode removes each winner after the draw; Keep Winner mode keeps coupons and winners eligible for repeat wins.
+- Completion state in Remove Winner mode when no eligible participants remain; Keep Winner mode does not auto-complete and provides a way to finish or reset the session.
 - Reset and new-raffle workflow.
 - In-memory session state; no account or server persistence required.
 
@@ -198,12 +203,14 @@ A reset must not silently switch an actual list back to the demo list. The user 
 | FR-056 | Must | The cat must eventually navigate to the already-selected winner coupon. |
 | FR-070 | Must | The cat must stop on the selected winner coupon and remain there until the user proceeds to the next draw or resets the raffle. |
 | FR-071 | Must | The application must not announce a winner before the cat reaches the selected winner coupon. |
-| FR-072 | Must | A participant may win only once in a raffle session. |
+| FR-072 | Must | In Remove Winner mode, a participant may win only once in a raffle session. In Keep Winner mode, repeat wins are allowed (FR-106). |
 | FR-073 | Must | Winner selection must use an unbiased random-index method. A simple modulo operation on a random integer must not be used if it introduces modulo bias. |
 | FR-074 | Must | Winner selection must operate only on the current eligible pool. |
 | FR-075 | Must | A draw must produce exactly one winner. |
 
 **Fairness rule:** The cat's path is presentation only. It must never decide, influence, or alter the already-selected winner.
+
+**Winner-handling rule:** FR-072 applies only in Remove Winner mode. Keep Winner mode is an explicit second-chance mode (section 6.11): previous wins do not change eligibility or selection probability, and the same participant may win repeatedly. The session's single winner-handling setting determines which rule applies.
 
 ### 6.7 Configurable draw duration
 
@@ -226,6 +233,8 @@ A reset must not silently switch an actual list back to the demo list. The user 
 | TIME-015 | Must | The application is not required to visit every participant during a draw. The cat may visit a subset of coupons before reaching the winner. |
 | TIME-016 | Must | If time is running short, the application must reduce or stop starting intermediate visits and prioritize reaching the winner. |
 | TIME-017 | Must | The configured duration must be applied independently to each draw, including the final draw. |
+| TIME-018 | Must | The application shall not display a countdown timer while a draw is active. The configured duration remains an internal timing constraint and must not be rendered as a countdown. |
+| TIME-019 | Must | The application shall not display remaining seconds, a countdown clock, a ticking timer, or a time-based progress bar during active cat exploration. |
 
 Recommended initial duration choices:
 
@@ -256,14 +265,17 @@ These are initial product defaults. The duration list may be adjusted during imp
 | ANN-010 | Must | Winner announcement must be triggered once per draw, even if animation or state callbacks fire more than once. |
 | ANN-011 | Must | A clearly visible **Next Draw** control must be shown after a winner is announced, provided eligible participants remain. |
 | ANN-012 | Must | The application must use manual progression; it must not automatically start the next draw. |
-| ANN-013 | Must | Selecting **Next Draw** must remove the previous winner from the active playground and eligible pool. |
-| ANN-014 | Must | After removing the winner, the application must reset visit state for the next draw and rearrange the remaining coupons without overlap. |
+| ANN-013 | Must | Selecting **Next Draw** must apply the session's global winner-handling mode before preparing the next draw: in Remove Winner mode, remove the previous winner from the active playground and eligible pool; in Keep Winner mode, leave the coupon and eligibility unchanged. |
+| ANN-014 | Must | After applying the winner-handling mode, the application must reset visit state for the next draw and rearrange the remaining coupons without overlap. In Keep Winner mode, the previous winner's coupon remains in place and is marked as a previous winner. |
 | ANN-015 | Must | The next draw must begin only after the user explicitly selects the Next Draw action. |
 | ANN-016 | Must | The user must be able to configure the duration for the next draw before it starts. |
-| ANN-017 | Must | Only participants who have not yet won may be selected in subsequent draws. |
-| ANN-018 | Must | When no eligible participants remain, the application must enter a completed state and must not show a Next Draw control. |
+| ANN-017 | Must | In Remove Winner mode, only participants who have not yet won may be selected in subsequent draws. In Keep Winner mode, every current participant, including previous winners, remains eligible. |
+| ANN-018 | Must | In Remove Winner mode, when no eligible participants remain, the application must enter a completed state and must not show a Next Draw control. In Keep Winner mode, the raffle must not auto-complete when every participant has won; the user may continue or choose **Finish Raffle**. |
 | ANN-019 | Must | The completed state must provide a clear way to start a new raffle or reset the current one. |
-| ANN-020 | Must | Previous winners must be retained in the current session's winner history until the raffle is reset. |
+| ANN-020 | Must | Previous winners must be retained in the current session's winner history, including the draw number and repeat wins, until the raffle is reset. |
+| ANN-021 | Must | When **Next Draw** is selected, the application must apply the configured global winner-handling mode before preparing the next draw: Remove Winner mode removes the winner from the eligible pool and playground; Keep Winner mode leaves both unchanged. The next draw must not start automatically. |
+| ANN-022 | Must | After each completed draw, the application must append one winner-history record with the draw number and participant, and must update participant presentation: Remove Winner mode removes the coupon; Keep Winner mode keeps the coupon visible and marks it as a previous winner. |
+| ANN-023 | Must | A completed draw must be announced and recorded only once. Repeated winner-arrival events, state updates, or Next Draw actions must not duplicate the history entry, re-announce the win, or advance the raffle more than once. |
 
 ### 6.9 Raffle state and reset behavior
 
@@ -277,7 +289,55 @@ These are initial product defaults. The duration list may be adjusted during imp
 | FR-081 | Must | Stale asynchronous callbacks must not change the state of a newly reset or newly started raffle. |
 | FR-082 | Must | The application must prevent duplicate winner processing or duplicate winner announcements. |
 | FR-083 | Must | The final remaining participant must be selected as the final winner through the same draw flow. |
-| FR-084 | Must | Once the final winner is announced, the raffle must transition to `COMPLETED`. |
+| FR-084 | Must | In Remove Winner mode, once the final winner is announced, the raffle must transition to `COMPLETED`. In Keep Winner mode, `COMPLETED` is reached only when the user chooses Finish Raffle or starts/resets a new raffle; winning every participant does not auto-complete. |
+
+### 6.10 Setup experience and participant management
+
+| ID | Priority | Requirement |
+|---|---|---|
+| FR-085 | Must | The application shall provide a setup experience that is visually distinct from active gameplay. Setup uses a dedicated setup panel/overlay with participant management, draw-duration, and winner-handling controls; active gameplay uses the playground with minimal status. |
+| FR-086 | Must | Before a raffle starts, setup shall allow the user to review and manage the participant list, select the draw duration, and choose the global winner-handling mode. All three must be available before the first draw; duration may change before each subsequent draw, while the mode is global (FR-096). |
+| FR-087 | Must | During an active draw, the playground shall use the maximum practical available screen area. No large setup panel or overlay may cover the playground, and showing or hiding the announcement/controls must not resize the playground viewport. |
+| FR-088 | Must | The active gameplay interface shall display only essential game information and controls. During active exploration this means the playground, cat, coupons, and a minimal non-time status. Participant lists, duration controls, winner-handling controls, and countdowns must not be shown. After a winner is found, only the announcement and progression actions are shown. |
+| FR-089 | Must | Setup and participant-management controls shall be hidden or minimized while a draw is active. They are hidden during `EXPLORING`; during `WINNER_FOUND` and `WAITING_FOR_NEXT_DRAW` only the announcement and progression actions are shown; during `COMPLETED` only completion actions are shown. The setup panel must not be reopened during an active draw to expose setup controls. |
+| FR-090 | Must | The application shall provide a dedicated participant-management interface for adding, editing, and removing participant names before a draw. The interface is available in `SETUP` and in `READY` only when no winner has been recorded in the current session. It must support adding non-empty trimmed names up to 200, editing a name while preserving the participant's internal ID, removing a participant and updating the eligible pool, and keeping duplicate names as separate entries. Bulk replacement is allowed only before the first draw and must not erase winner history. |
+| FR-091 | Must | The application shall provide confirmation before an action that clears all participant entries or resets the current raffle. The confirmation must state what will be discarded and require an explicit confirmation. It applies to clearing entries, starting a new raffle that discards winner history, and finishing a raffle when that action discards the current session. Cancellation must not change state. |
+| FR-092 | Must | The application should preserve the current raffle state when the user opens and closes a non-destructive information or settings panel. Toggling the panel must not mutate participants, duration, winner-handling mode, draw progress, winners/history, or draft/bulk edits; reopening restores the same state. The only state-changing actions are explicit actions such as Start Draw, Next Draw, commit/clear/replace the list, New Raffle, Reset, and Finish Raffle. |
+| FR-093 | Must | The application shall provide distinct visual states for setup, active gameplay, winner announcement, and raffle completion. Map `SETUP`/`READY` to setup, `EXPLORING` to active gameplay, `WINNER_FOUND`/`WAITING_FOR_NEXT_DRAW` to winner announcement, and `COMPLETED` to raffle completion. Each state must have a distinct visual treatment and status label while sharing the core styling (NFR-044). |
+
+### 6.11 Global winner-handling mode
+
+The raffle session has one winner-handling mode. It is selected during initial setup and applies to every draw in that session.
+
+| ID | Priority | Requirement |
+|---|---|---|
+| FR-094 | Must | The application shall provide a winner-handling setting during initial raffle setup. The setting is available in `SETUP` and `READY` before the first draw and is part of the session configuration. |
+| FR-095 | Must | The setting shall provide two choices: **Remove Winner** and **Keep Winner**. Remove Winner means one win per participant and removal of the winner after the draw. Keep Winner is a second-chance mode: the winner stays in the pool and may win again. The default is Remove Winner unless the user chooses Keep Winner. |
+| FR-096 | Must | The selected winner-handling mode shall apply globally to every draw in the current raffle session. |
+| FR-097 | Must | The winner-handling mode shall not be configurable separately for individual draws. No per-draw override is permitted. |
+| FR-098 | Must | The winner-handling mode shall not be changeable after the raffle session has started (the first draw has begun). A new raffle session shall allow the user to choose again. Before the first draw, the mode may be changed. |
+| FR-099 | Must | When **Remove Winner** is selected, the application shall remove the winning participant's coupon from the playground after the winner has been announced and the user proceeds to the next draw. |
+| FR-100 | Must | A participant who has won in Remove Winner mode shall be excluded from all subsequent draws in that raffle session. |
+| FR-101 | Must | The next draw shall select its winner only from participants who have not yet won in Remove Winner mode. |
+| FR-102 | Must | The remaining eligible participant count shall decrease by one after each completed draw in Remove Winner mode. |
+| FR-103 | Must | The raffle shall be marked complete when no eligible participants remain in Remove Winner mode. |
+| FR-104 | Must | When **Keep Winner** is selected, the winning participant's coupon shall remain in the playground after the draw. |
+| FR-105 | Must | A participant who has won in Keep Winner mode shall remain eligible for all subsequent draws in the same raffle session. |
+| FR-106 | Must | The same participant shall be allowed to win multiple times in Keep Winner mode, including in consecutive draws. |
+| FR-107 | Must | Each draw in Keep Winner mode shall select from the full set of current participants, including previous winners. |
+| FR-108 | Must | Previous wins shall not reduce a participant's eligibility or selection probability in Keep Winner mode. Every current participant has an equal probability of winning each draw (NFR-060). |
+| FR-109 | Must | The application shall visually distinguish participants who have previously won in Keep Winner mode while keeping their coupons visible and eligible. Use a persistent, non-obscuring marker (for example, a small star badge) in addition to the current-winner highlight. The marker must not reveal the current winner before the cat arrives. |
+| FR-110 | Must | The application shall retain a record of winners and the draw in which each win occurred, including repeat wins. A winner-history record contains the draw number (1-based), participant ID/name, and mode. Each completed draw appends exactly one record; repeat wins are separate records. The history must remain visible in announcement/completion states and be retained until reset. |
+| FR-111 | Must | The participant count shall not decrease merely because a participant wins in Keep Winner mode. The eligible set remains the full participant list, and the UI must not show a decreasing "in draw" count in that mode. |
+| FR-112 | Must | Keep Winner mode shall not automatically end because every participant has won at least once. The user may continue drawing until choosing to end or reset the raffle. If every participant has won, show a non-blocking continue note; do not enter `COMPLETED` automatically. |
+| FR-113 | Must | The application shall provide a way to finish or reset the raffle session in Keep Winner mode. **Finish Raffle** explicitly ends the session and moves to `COMPLETED` with history retained; **New Raffle/Reset** starts or returns to setup. Finishing requires confirmation. |
+
+**Mode behavior summary**
+
+| Mode | Eligible pool after a completed draw | Coupon after Next Draw | Repeat wins | Auto-complete |
+|---|---|---|---|---|
+| Remove Winner | Winner removed | Removed | Not allowed | Yes, when no eligible participants remain |
+| Keep Winner | Unchanged (full participant list) | Remains and is marked as a previous winner | Allowed | No; user may Finish Raffle or New Raffle/Reset |
 
 ## 7. Non-functional requirements
 
@@ -311,7 +371,7 @@ These are initial product defaults. The duration list may be adjusted during imp
 |---|---|---|
 | NFR-015 | Must | Random winner selection must provide equal selection probability for each eligible entry. |
 | NFR-016 | Must | Cat movement and coupon visitation must not affect winner selection. |
-| NFR-017 | Must | Each participant entry must win no more than once per raffle session. |
+| NFR-017 | Must | In Remove Winner mode, each participant entry wins no more than once per raffle session. In Keep Winner mode, repeat wins are allowed and do not affect eligibility or probability (NFR-060). |
 | NFR-018 | Must | Winner announcement must occur only after the cat arrives at the predetermined winner. |
 | NFR-019 | Must | Race conditions and repeated animation callbacks must not create duplicate winners or inconsistent state. |
 | NFR-020 | Must | Timer behavior must remain reasonably accurate when frame rates fluctuate. |
@@ -350,6 +410,35 @@ These are initial product defaults. The duration list may be adjusted during imp
 | NFR-038 | Must | Timing and animation logic must not rely on React render frequency. |
 | NFR-039 | Must | Dependencies used by the application must be bundled at build time; no dependency may require a runtime external service. |
 | NFR-040 | Should | The architecture should allow future enhancements without requiring a rewrite of the raffle state model. |
+
+### 7.7 Supplement: usability, presentation, fairness, and state management
+
+| ID | Priority | Requirement |
+|---|---|---|
+| NFR-041 | Must | The interface shall prioritize the playground and cat animation during active gameplay rather than configuration controls. Configuration controls are hidden during active exploration, and the playground receives the available screen space. |
+| NFR-042 | Must | The playground shall remain visually unobstructed by large setup panels during an active draw. No setup panel or overlay may cover the playground during `EXPLORING`; the announcement appears only after the draw completes. |
+| NFR-043 | Must | The interface shall maintain a clear visual hierarchy between game status, participant coupons, cat, winner announcement, and controls. Use size, color, contrast, and stacking order consistently: coupons as the participant surface, the current winner as an accent, the cat above coupons, the announcement above the playground, and controls only in setup/progression states. |
+| NFR-044 | Must | The interface shall use consistent visual styling across setup, gameplay, winner announcement, and completion states. Share tokens, components, and typography; use state-specific accent/status treatment rather than one-off visual languages. |
+| NFR-045 | Must | Interactive controls shall provide clear visual feedback for pressed, selected, focused, and disabled states. Include selected state for the winner-handling mode and other toggle controls; use visible focus indicators and disabled styling; do not rely on color alone to convey state. |
+| NFR-046 | Must | Essential text and controls shall remain readable on supported mobile, tablet, and desktop screen sizes. Use responsive sizing, wrapping, and scrolling within panels; avoid horizontal scrolling and clipped essential content. |
+| NFR-047 | Must | Touch targets for primary interactive controls shall be at least 44 × 44 CSS pixels where practical. Apply this to primary/secondary buttons, the winner-handling selector, manager row actions, and dismissal/close controls; document any exceptional exception. |
+| NFR-048 | Must | The layout shall account for mobile safe areas and changing browser viewport dimensions. Use `viewport-fit=cover`, safe-area insets, dynamic viewport units, and resize/orientation handling so essential elements remain inside the playable area. |
+| NFR-049 | Should | Interface transitions should be smooth and should avoid unexpected layout shifts. Keep the playground viewport fixed, use overlay/absolute panels for announcement and setup, and animate transform/opacity/max-height rather than resizing the playground. Respect reduced-motion preferences. |
+| NFR-050 | Should | The visual design should retain the established Whisker Atlas identity, including its playful cat mascot, green playground, and cream-colored participant coupons. Previous-winner and completion treatments should use the existing palette and mascot rather than a new theme. |
+| NFR-051 | Must | The active draw experience shall not expose the remaining time to the user through a visible countdown or equivalent time indicator. Do not render remaining seconds, a countdown clock, a ticking timer, or a time-based progress bar during active exploration. |
+| NFR-052 | Must | The absence of a visible timer shall not alter the internal timing behavior or configured draw-duration constraint. Keep the monotonic deadline and draw budget in the draw engine; do not derive timing from React renders or UI updates. |
+| NFR-053 | Must | The winner shall not be visually or textually revealed before the cat reaches the winning coupon. Winner highlighting, previous-winner markers, and announcement text must be gated on the post-arrival state; the previous-winner marker must exclude the current winner. |
+| NFR-054 | Must | Cat movement, coupon visitation, and winner arrival shall remain visually coherent and uninterrupted by the hidden timing mechanism. Removing timer UI must not change pauses, routes, or arrival behavior, and the deadline must not cause visible jumps or lost state. |
+| NFR-055 | Should | The application should use restrained visual and animation effects to build suspense without obscuring participant names or the cat. Keep existing pulse/tail/blink effects subtle; avoid confetti, full-screen flashes, or overlays that cover names or the cat. |
+| NFR-056 | Must | UI transitions shall not block the raffle state machine or cause duplicate draw events. State transitions belong in the reducer; draw callbacks are guarded by a draw token; Next Draw is guarded by raffle state; banner/modal transitions are cosmetic. Duplicate WINNER_FOUND/NEXT_DRAW events must be ignored. |
+| NFR-057 | Must | Winner selection shall follow the selected winner-handling mode's eligibility rules. Remove Winner selects from participants who have not won; Keep Winner selects from all current participants, including previous winners. |
+| NFR-058 | Must | In Remove Winner mode, a participant shall not be selected again after winning in the same raffle session. Eligibility is removed at winner completion and is not restored by Next Draw. |
+| NFR-059 | Must | In Keep Winner mode, every current participant, including previous winners, shall remain eligible for each draw. The eligible pool remains the full participant list. |
+| NFR-060 | Must | In Keep Winner mode, previous wins shall not introduce an eligibility penalty or bonus. Selection remains uniform over the full eligible pool. |
+| NFR-061 | Must | Winner history shall accurately record repeat wins without treating a repeat win as a duplicate event. Append one record per completed draw with a unique draw number; a repeated participant ID is allowed in a separate record. Deduplicate by draw number plus participant ID, not by participant alone. |
+| NFR-062 | Must | The application shall maintain a single authoritative winner-handling setting for the active raffle session. Store one mode value in the session; do not keep a parallel per-draw mode. Allow changes only before the first draw; reset/new-raffle behavior must be explicit. |
+| NFR-063 | Must | The application shall prevent race conditions between winner arrival, announcement, history updates, and next-draw actions. Use reducer state guards, a draw token for stale callbacks, idempotent WINNER_FOUND (exploration state + current winner + draw number), and Next Draw only in the waiting states. |
+| NFR-064 | Must | Resetting or starting a new raffle shall clear the prior session's winner history and session configuration before the new session begins. Clear history, reset eligibility/draw number, and reset or re-expose the mode choice; stale asynchronous callbacks must not touch the new session. |
 
 ## 8. Timing and animation behavior
 
@@ -405,6 +494,8 @@ The following is a recommended implementation structure, not a requirement to us
 |---|---|
 | `raffle/raffleReducer` | Raffle state transitions and invariants. |
 | `raffle/winnerSelection` | Uniform random winner selection from eligible entries. |
+| `raffle/winnerHistory` | Winner-record helpers: append, dedupe by draw number + participant, previous-winner IDs, and all-have-won checks. |
+| `raffle/participants` | Parsing, validation, and participant add/edit/remove operations with stable IDs and the 200-entry cap. |
 | `raffle/drawController` | Draw lifecycle, time budget, destination selection, and winner arrival. |
 | `cat/CatController` | Cat position, path interpolation, orientation, and animation state. |
 | `layout/couponLayout` | Responsive coupon placement and collision avoidance. |
@@ -412,14 +503,16 @@ The following is a recommended implementation structure, not a requirement to us
 | `components/Coupon` | Participant coupon display and active-visit pulse. |
 | `components/Cat` | Cat sprite/animation presentation. |
 | `components/WinnerBanner` | Separate winner announcement area. |
-| `components/SetupPanel` | Demo/actual mode, participant entry, duration selection, and start action. |
+| `components/SetupPanel` | Demo/actual mode, participant entry, duration selection, winner-handling mode, and start action. |
+| `components/ParticipantManager` | Dedicated add/edit/remove list for participants before the first draw. |
+| `components/ConfirmDialog` | Explicit confirmation for destructive reset/clear/finish/new-raffle actions. |
 
 ### 9.3 State model
 
 Recommended raffle states:
 
 ```text
-SETUP
+SETUP (participants, duration, winner-handling mode)
   └── valid entries → READY
 
 READY
@@ -429,16 +522,20 @@ EXPLORING
   └── cat reaches predetermined winner → WINNER_FOUND
 
 WINNER_FOUND
-  └── eligible participants remain → WAITING_FOR_NEXT_DRAW
-  └── no eligible participants remain → COMPLETED
+  ├── Remove Winner mode and eligible participants remain → WAITING_FOR_NEXT_DRAW
+  ├── Remove Winner mode and no eligible participants remain → COMPLETED
+  └── Keep Winner mode → WAITING_FOR_NEXT_DRAW (eligible pool unchanged)
 
 WAITING_FOR_NEXT_DRAW
-  └── user selects Next Draw → prepare next draw → READY
-      (the next draw begins only after the user confirms/starts it)
+  ├── user selects Next Draw → apply winner-handling mode → READY
+  ├── Keep Winner mode: user selects Finish Raffle → COMPLETED
+  └── user selects New Raffle/Reset → SETUP
 
 COMPLETED
   └── New Raffle / Reset → SETUP
 ```
+
+In Keep Winner mode, `WAITING_FOR_NEXT_DRAW` is not terminal: the user may draw again or explicitly finish. In Remove Winner mode, `COMPLETED` is reached when the eligible pool is empty.
 
 Recommended cat states:
 
@@ -464,18 +561,36 @@ type Participant = {
 
 type RaffleMode = "demo" | "actual";
 
+type WinnerHandlingMode = "remove" | "keep";
+
+type WinnerRecord = {
+  drawNumber: number;
+  participantId: string;
+  participantName: string;
+  mode: WinnerHandlingMode;
+};
+
 type RaffleSession = {
+  state: RaffleState;
+  catState: CatState;
   mode: RaffleMode;
+  winnerHandling: WinnerHandlingMode;
   participants: Participant[];
-  eligibleParticipantIds: string[];
-  winners: Participant[];
-  visitedParticipantIds: string[];
+  eligibleIds: string[];
+  winnerHistory: WinnerRecord[];
+  visitedIds: string[];
   currentWinnerId: string | null;
+  currentDestinationId: string | null;
   drawDurationMs: number;
+  drawNumber: number;
+  drawId: number;
+  drawStartedAt: number | null;
+  drawDeadline: number | null;
+  finishedByUser: boolean;
 };
 ```
 
-The exact implementation may differ, but duplicate display names must remain distinguishable internally.
+The exact implementation may differ, but duplicate display names must remain distinguishable internally. `winnerHistory` is the authoritative winner record; `eligibleIds` is derived from it and the selected mode. Repeat wins appear as separate records with different draw numbers.
 
 ### 9.5 Random selection
 
@@ -510,6 +625,60 @@ The MVP is acceptable when all of the following can be demonstrated:
 19. Resetting clears winners, visits, active timers, and draw progress.
 20. No backend, database, authentication, analytics, tracking, or runtime external API is required.
 
+### Supplement scenarios
+
+#### Scenario A — Hidden countdown
+
+1. The user selects a draw duration during setup.
+2. The user starts a draw.
+3. The cat explores and visits coupons.
+4. No countdown, remaining-time value, ticking timer, or time-based progress bar is visible.
+5. The cat reaches the winning coupon.
+6. Only then does the application announce the winner.
+
+#### Scenario B — Remove Winner
+
+1. The user selects Remove Winner before starting the raffle.
+2. A participant wins.
+3. The winner is announced and remains visible until the user selects Next Draw.
+4. On Next Draw, the winner's coupon is removed.
+5. The winner is excluded from the next draw's eligible pool.
+6. The eligible participant count decreases by one.
+
+#### Scenario C — Keep Winner / Second-Chance Mode
+
+1. The user selects Keep Winner before starting the raffle.
+2. A participant wins.
+3. The winner is announced and remains visible until the user selects Next Draw.
+4. On Next Draw, the winner's coupon remains in the playground.
+5. The previous winner remains eligible for the next draw.
+6. The same participant can win again, including on consecutive draws.
+7. The application records each win separately and visually identifies previous winners.
+8. The participant count does not decrease solely because someone wins.
+
+#### Scenario D — Global setting
+
+1. The user selects a winner-handling mode during initial setup.
+2. The user completes one or more draws.
+3. The selected mode is applied consistently to every draw.
+4. The application does not offer a per-draw override.
+5. A new raffle session allows the user to select a different mode.
+
+#### Scenario E — Responsive game experience
+
+1. The user opens the game on a supported mobile device.
+2. Setup controls are distinct from active gameplay.
+3. During the draw, the playground receives the available screen space and is not covered by a large setup panel.
+4. Participant names, cat, essential status information, and winner announcement remain readable and usable.
+
+#### Scenario F — Finish in Keep Winner mode
+
+1. The user selects Keep Winner and completes several draws, including a repeat win.
+2. Every participant may have won, but the raffle does not auto-complete.
+3. The user selects Finish Raffle and confirms.
+4. The session moves to completed with the full winner history retained.
+5. New Raffle returns to setup and allows the user to choose a different winner-handling mode.
+
 ## 11. Key implementation decisions
 
 | Topic | Final MVP decision |
@@ -523,7 +692,13 @@ The MVP is acceptable when all of the following can be demonstrated:
 | Winner selection | Randomly selected before exploration and independent of cat movement. |
 | Winner presentation | Cat stays on winner coupon; separate announcement banner outside playground. |
 | Progression | Manual; user selects Next Draw. |
-| Winner removal | Remove the winner from the eligible pool and active playground before the next draw. |
+| Winner removal | Global winner-handling mode: Remove Winner removes the winner from the eligible pool and playground after the draw; Keep Winner keeps the coupon and eligibility for repeat wins. |
+| Winner-handling mode | Selected once per raffle session during setup; default Remove Winner; locked after the first draw; a new raffle re-exposes the choice. |
+| Winner history | One record per completed draw with draw number, participant, and mode; repeat wins are separate records; deduplicated by draw number + participant. |
+| Participant management | Dedicated add/edit/remove list before the first draw; duplicate names remain separate; bulk replacement only before the first draw. |
+| Draw countdown | No visible countdown, remaining-time value, or time-based progress bar during a draw; the internal deadline and draw budget remain authoritative. |
+| Previous-winner display | Keep Winner coupons remain visible and carry a non-obscuring previous-winner marker; the current winner is highlighted only after arrival. |
+| Finish/reset | Keep Winner mode offers Finish Raffle (confirmed) in addition to New Raffle/Reset; auto-complete only when Remove Winner leaves no eligible participants. |
 | Draw duration | Configurable independently for each draw; minimum 15 seconds. |
 | Demo data | Preloaded on first launch and clearly marked Demo Mode. |
 | Actual data | Manually entered and isolated from predefined demo data. |
@@ -539,6 +714,8 @@ The MVP is acceptable when all of the following can be demonstrated:
 - The selected duration is a target total duration. Small timing variation may occur because browsers can throttle animation and JavaScript execution, especially when a tab is backgrounded.
 - The application does not need to visit every participant coupon before announcing the winner.
 - A new raffle is a separate session; previous winners do not carry over after reset.
+- The default winner-handling mode is Remove Winner. Keep Winner is an explicit second-chance choice; repeat wins are allowed and do not affect eligibility or probability.
+- In Remove Winner mode, a participant can win only once per raffle session. In Keep Winner mode, a participant may win multiple times, including consecutively.
 
 ## 13. Open implementation notes
 
@@ -550,3 +727,91 @@ These are implementation choices rather than unresolved product requirements:
 - Decide whether a user can explicitly reload the predefined demo list after clearing it.
 - Define the precise small completion tolerance for the configured draw duration.
 - Confirm target browser versions during implementation and testing.
+- Confirm the default winner-handling mode (Remove Winner) and whether users may change it before the first draw only.
+- Define the Finish Raffle confirmation copy and whether finishing retains the final participant list for a new raffle.
+- Define the winner-history presentation limit and scrolling behavior for long sessions.
+- Define the participant-manager editing UX (inline edit vs. prompt) and duplicate-name confirmation behavior.
+
+## 14. Supplement integration and traceability
+
+The supplemental document is fully integrated into this specification. Its IDs are traceability labels only; the canonical IDs are in the **Resolution** column. Requirements marked *merged* restate or strengthen an existing requirement and do not create a duplicate. Requirements marked *modified* replace the existing text, with the mode condition stated in place.
+
+| Supplement ID | Topic | Resolution | Status / notes |
+|---|---|---|---|
+| UX-FR-001 | Setup visually distinct from gameplay | FR-085 | New |
+| UX-FR-002 | Setup: manage list, duration, global mode | FR-086 | New |
+| UX-FR-003 | Active draw uses maximum screen area | FR-087 | New |
+| UX-FR-004 | Active interface shows only essentials | FR-088 | New |
+| UX-FR-005 | Setup controls hidden/minimized during draw | FR-089 | New |
+| UX-FR-006 | Dedicated add/edit/remove participant management | FR-090 | New |
+| UX-FR-007 | Confirmation before clear/reset | FR-091 | New |
+| UX-FR-008 | Preserve state across non-destructive panel toggles | FR-092 | New (Should) |
+| UX-FR-009 | Distinct visual states | FR-093 | New |
+| TIME-FR-001 | Select duration before each draw | TIME-001, TIME-011 | Merged |
+| TIME-FR-002 | Duration controls internal timing | TIME-007, TIME-012 | Merged |
+| TIME-FR-003 | Duration includes movement and visits | TIME-004 | Merged |
+| TIME-FR-004 | No countdown timer during active draw | TIME-018 | New |
+| TIME-FR-005 | No remaining seconds/clock/progress bar | TIME-019 | New |
+| TIME-FR-006 | Reveal winner only after arrival | FR-071, ANN-003 | Merged |
+| TIME-FR-007 | Cat stops on winning coupon | FR-070 | Merged |
+| TIME-FR-008 | Duration visible before draw | TIME-008 | Merged |
+| TIME-FR-009 | Duration not changeable during draw | TIME-009 | Merged |
+| TIME-FR-010 | Duration configurable before each draw | TIME-011 | Merged |
+| WIN-FR-001 | Winner-handling setting in setup | FR-094 | New |
+| WIN-FR-002 | Exactly two choices | FR-095 | New |
+| WIN-FR-003 | Mode applies globally | FR-096 | New |
+| WIN-FR-004 | No per-draw override | FR-097 | New |
+| WIN-FR-005 | Locked after start; new raffle may choose again | FR-098 | New |
+| WIN-FR-006 | Remove Winner removes coupon after Next Draw | FR-099, ANN-013 | New / strengthened |
+| WIN-FR-007 | Remove Winner excludes winner | FR-100, FR-072 | New / modified |
+| WIN-FR-008 | Remove Winner selects only from non-winners | FR-101, FR-074 | New / strengthened |
+| WIN-FR-009 | Remove Winner eligible count decreases | FR-102 | New |
+| WIN-FR-010 | Remove Winner completes when pool empty | FR-103, ANN-018 | New / modified |
+| WIN-FR-011 | Keep Winner coupon remains | FR-104, ANN-013 | New |
+| WIN-FR-012 | Keep Winner winner remains eligible | FR-105 | New |
+| WIN-FR-013 | Keep Winner repeat wins allowed | FR-106, FR-072 | New / modified |
+| WIN-FR-014 | Keep Winner selects from full pool | FR-107, FR-052 | New / strengthened |
+| WIN-FR-015 | Keep Winner no penalty/bonus | FR-108, NFR-060 | New / strengthened |
+| WIN-FR-016 | Keep Winner visually distinguishes previous winners | FR-109 | New |
+| WIN-FR-017 | Keep Winner records draw number and repeats | FR-110, ANN-022 | New |
+| WIN-FR-018 | Keep Winner count does not decrease | FR-111 | New |
+| WIN-FR-019 | Keep Winner does not auto-complete | FR-112, ANN-018, FR-084 | New / modified |
+| WIN-FR-020 | Keep Winner finish/reset path | FR-113 | New |
+| ANN-FR-001 | Dedicated announcement area | ANN-001 | Merged |
+| ANN-FR-002 | Announce only after arrival | ANN-003 | Merged |
+| ANN-FR-003 | Announcement remains visible | ANN-005 | Merged |
+| ANN-FR-004 | Explicit Next Draw action | ANN-011 | Merged |
+| ANN-FR-005 | No automatic next draw | ANN-012 | Merged |
+| ANN-FR-006 | Apply global mode on Next Draw | ANN-021 | New |
+| ANN-FR-007 | Update history and participant presentation | ANN-022 | New |
+| ANN-FR-008 | No duplicate announcement/recording | ANN-023, ANN-010, FR-082 | New / strengthened |
+| UX-NFR-001 | Playground priority during play | NFR-041 | New |
+| UX-NFR-002 | Playground unobstructed by setup panels | NFR-042 | New |
+| UX-NFR-003 | Clear visual hierarchy | NFR-043 | New |
+| UX-NFR-004 | Consistent styling across states | NFR-044 | New |
+| UX-NFR-005 | Control pressed/selected/focused/disabled feedback | NFR-045 | New |
+| UX-NFR-006 | Readable on mobile/tablet/desktop | NFR-046 | New |
+| UX-NFR-007 | 44 × 44 touch targets | NFR-047 | New |
+| UX-NFR-008 | Safe areas/viewport changes | NFR-048 | New |
+| UX-NFR-009 | Smooth transitions, no layout shift | NFR-049 | New (Should) |
+| UX-NFR-010 | Retain visual identity | NFR-050 | New (Should) |
+| GAME-NFR-001 | No remaining time visible | NFR-051 | New |
+| GAME-NFR-002 | Hidden timer does not alter timing | NFR-052 | New |
+| GAME-NFR-003 | Winner not revealed before arrival | NFR-053 | New |
+| GAME-NFR-004 | Coherent movement/visits/arrival | NFR-054 | New |
+| GAME-NFR-005 | Restrained suspense effects | NFR-055 | New (Should) |
+| ANIM-NFR-001 | Smooth animation | NFR-001 | Merged |
+| ANIM-NFR-002 | Elapsed-time animation | NFR-003 | Merged |
+| ANIM-NFR-003 | Resize/orientation adaptation | NFR-025 | Merged |
+| ANIM-NFR-004 | Transitions do not block state/duplicate events | NFR-056 | New |
+| ANIM-NFR-005 | Reduced-motion preferences | NFR-006 | Merged |
+| FAIR-NFR-001 | Selection follows mode eligibility | NFR-057 | New |
+| FAIR-NFR-002 | Remove Winner no repeat | NFR-058, FR-072 | New / modified |
+| FAIR-NFR-003 | Keep Winner full pool eligible | NFR-059 | New |
+| FAIR-NFR-004 | Keep Winner no penalty/bonus | NFR-060 | New |
+| FAIR-NFR-005 | History records repeats accurately | NFR-061 | New |
+| FAIR-NFR-006 | Single authoritative mode setting | NFR-062 | New |
+| FAIR-NFR-007 | Prevent race conditions | NFR-063, NFR-019 | New / strengthened |
+| FAIR-NFR-008 | Reset clears history/config | NFR-064 | New |
+
+**Supersession summary:** FR-072, NFR-017, FR-084, ANN-013, ANN-014, ANN-017, ANN-018, and ANN-020 are modified to be winner-handling-mode conditional. Keep Winner mode is an explicit second-chance exception to the former one-win-per-participant rule; Remove Winner mode retains it. All other original requirements remain in effect unless this document explicitly supersedes them.

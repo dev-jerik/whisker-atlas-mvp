@@ -45,9 +45,9 @@ The MVP is designed for one person operating the raffle on one device.
 9. The cat walks between coupon destinations, sometimes revisiting them. A coupon pulses only while the cat is sitting on it.
 10. The cat reaches the predetermined winner and remains on that coupon.
 11. A separate winner banner announces the name.
-12. The user selects **Next Draw** to remove that winner and proceed. The next draw does not start automatically.
-13. The process repeats until every participant has won.
-14. The app displays a completion message and offers a way to start a new raffle.
+12. The user selects **Next Draw**. The app applies the global winner-handling mode: Remove Winner removes that winner from the eligible pool and playground; Keep Winner keeps the coupon and eligibility. The next draw does not start automatically.
+13. In Remove Winner mode the process repeats until every participant has won. In Keep Winner mode it is a second-chance mode: the same participant may win again, and the user continues until choosing **Finish Raffle** or **New Raffle/Reset**.
+14. The app shows the winner history (including draw numbers and repeat wins) and a completion or finish state, and offers a clear way to start a new raffle.
 
 ## 5. Key product principles
 
@@ -56,7 +56,7 @@ The MVP is designed for one person operating the raffle on one device.
 - The winner is selected randomly before cat movement.
 - Every eligible entry has an equal chance.
 - Cat movement, coupon placement, and visit history do not affect selection.
-- A participant can win only once in a raffle session.
+- A participant can win only once in Remove Winner mode; Keep Winner mode is an explicit second-chance mode that allows repeat wins without affecting eligibility or probability.
 
 ### Playful presentation
 
@@ -95,10 +95,12 @@ The MVP is designed for one person operating the raffle on one device.
 | Navigation | Smooth horizontal, vertical, and diagonal movement. |
 | Visits | Random 0.8–2.0 second pause on each destination; revisits allowed. |
 | Winner | Randomly selected before exploration, independently of cat movement. |
-| Draw duration | User-configurable per draw; minimum 15 seconds; includes travel and pauses. |
-| Announcement | Dedicated winner banner outside the playground. |
-| Progression | Manual Next Draw action. |
-| Raffle completion | Completed message after all entries have won. |
+| Draw duration | User-configurable per draw; minimum 15 seconds; includes travel and pauses; no visible countdown or time progress bar. |
+| Winner-handling mode | Global per raffle session: Remove Winner or Keep Winner (second-chance repeats); selected once and locked after the first draw. |
+| Participant management | Add, edit, and remove individual names before the first draw; duplicates stay separate; bulk replacement only before the first draw. |
+| Announcement | Dedicated winner banner outside the playground, with winner history (draw numbers and repeat wins). |
+| Progression | Manual Next Draw; Finish Raffle in Keep Winner mode; New Raffle/Reset. |
+| Raffle completion | Remove Winner completes when no eligible participants remain; Keep Winner does not auto-complete and offers Finish Raffle. |
 | Reset | Clear entries and reset winners, visits, timers, and progress. |
 
 ## 7. Draw duration behavior
@@ -116,7 +118,7 @@ The duration is the total time budget from the start of exploration until the ca
 
 The cat should adjust movement speed and the number of intermediate visits to fit the selected duration. Visit pauses remain randomized between 0.8 and 2.0 seconds when the remaining time allows. As the deadline approaches, the app prioritizes the final route to the winner. The cat is not required to visit every participant.
 
-The duration can be changed before a subsequent draw, but not while a draw is active. Each draw has its own timer.
+The duration can be changed before a subsequent draw, but not while a draw is active. Each draw has its own timer. The duration is shown in setup before the draw starts, but it is never displayed as a countdown, remaining-time value, or progress bar during the draw; the draw engine enforces the budget internally.
 
 ## 8. Demo and actual raffle modes
 
@@ -180,9 +182,12 @@ The MVP is successful when:
 - The selected winner is independent of the cat's movement.
 - The winner is announced only after the cat reaches the winner coupon.
 - The user manually advances each draw.
-- No participant can win twice in one raffle.
+- In Remove Winner mode, no participant can win twice in one raffle; in Keep Winner mode, repeat wins are allowed and do not affect eligibility or probability.
+- The user can add, edit, and remove individual participants before the first draw, and duplicate names remain separate entries.
+- No countdown, remaining-time value, or time-based progress bar is visible during a draw.
+- Keep Winner mode does not auto-complete when every participant has won; the user can finish the raffle or start/reset a new one.
 - The configured duration includes movement and visit pauses, with a minimum of 15 seconds.
-- The raffle completes correctly after the final participant wins.
+- In Remove Winner mode, the raffle completes correctly after the final participant wins.
 - The app runs without a backend, database, account, or runtime external service.
 
 ## 12. Out of scope
