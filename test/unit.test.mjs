@@ -493,15 +493,16 @@ test("layout: empty input and long-name metrics", () => {
   );
   const short = couponMetrics("Alex");
   assert.equal(short.fontSize, 20);
-  assert.equal(short.height, 96);
-  assert.equal(short.width, 84);
+  assert.equal(short.height, 80);
+  assert.equal(short.width, 110);
 
   const long = couponMetrics("A".repeat(40));
   assert.equal(fontFor("A".repeat(40)), 12);
   assert.equal(long.fontSize, 12);
   assert.equal(long.width, 332);
-  assert.equal(CAT_WIDTH, 40);
-  assert.equal(CAT_HEIGHT, 32);
+  assert.equal(long.height, 80);
+  assert.equal(CAT_WIDTH, 32);
+  assert.equal(CAT_HEIGHT, 26);
 });
 
 test("draw presets include the 15s minimum and the supported ladder", () => {

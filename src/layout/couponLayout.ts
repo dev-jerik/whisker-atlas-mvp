@@ -1,8 +1,8 @@
 import type { Area, LayoutTile } from "../types";
 
-export const CAT_WIDTH = 40;
-export const CAT_HEIGHT = 32;
-export const COUPON_HEIGHT = 96;
+export const CAT_WIDTH = 32;
+export const CAT_HEIGHT = 26;
+export const COUPON_HEIGHT = 80;
 export const LAYOUT_GAP = 14;
 
 export function fontFor(name: string): number {
@@ -18,7 +18,7 @@ export function couponMetrics(name: string): {
   const fontSize = fontFor(name);
   const textWidth = name.length * fontSize * 0.62;
   return {
-    width: Math.ceil(34 + textWidth),
+    width: Math.max(110, Math.ceil(34 + textWidth)),
     height: COUPON_HEIGHT,
     fontSize,
   };
