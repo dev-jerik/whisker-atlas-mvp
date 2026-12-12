@@ -29,7 +29,7 @@ export function ListEditor({
           className="textarea"
           value={draft}
           onChange={(event) => onDraftChange(event.target.value)}
-          rows={8}
+          rows={5}
           placeholder={"Ana\nBruno\nCarla"}
           spellCheck={false}
         />

@@ -296,8 +296,8 @@ button {
   top: 0;
   left: 0;
   z-index: 30;
-  width: 92px;
-  height: 76px;
+  width: 76px;
+  height: 62px;
   pointer-events: none;
   transform: translate3d(-9999px, -9999px, 0);
   will-change: transform;
@@ -545,14 +545,14 @@ button {
 
 .textarea {
   width: 100%;
-  min-height: 140px;
+  min-height: 112px;
   resize: vertical;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 2px solid var(--ink);
-  border-radius: 12px;
+  border-radius: 0;
   background: var(--paper-light);
   color: var(--ink);
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .textarea:focus,
