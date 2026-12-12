@@ -234,15 +234,18 @@ button {
   display: grid;
   place-items: center;
   padding: 20px;
+  animation: overlay-in 0.25s ease both;
 }
 
 .overlay-shade {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 45%, rgba(10, 25, 15, 0.18), rgba(10, 25, 15, 0.62)),
-    rgba(10, 25, 15, 0.34);
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(10, 25, 15, 0.26),
+    rgba(10, 25, 15, 0.4),
+  );
   -webkit-backdrop-filter: blur(6px) saturate(120%);
   backdrop-filter: blur(6px) saturate(120%);
 }
@@ -265,6 +268,15 @@ button {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: rgba(10, 25, 15, 0.76);
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 
