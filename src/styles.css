@@ -135,39 +135,43 @@ button {
   background: #c9e9ff;
 }
 
-/* Winner banner — overlays the playground without resizing it */
+/* Winner banner — centered card; announcement above, action below */
 .banner {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 16px;
+  left: 50%;
   z-index: 35;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 18px;
+  gap: 10px;
+  width: min(680px, calc(100% - 32px));
   max-height: 0;
   padding: 0 20px;
   overflow: hidden;
   opacity: 0;
-  transform: translateY(-6px);
-  border-bottom: 3px solid transparent;
+  transform: translate(-50%, -6px);
+  border: 3px solid transparent;
+  border-radius: 16px;
+  background: transparent;
   transition:
     max-height 0.25s ease,
     padding 0.25s ease,
     opacity 0.2s ease,
     transform 0.2s ease,
-    border-color 0.2s ease;
+    border-color 0.2s ease,
+    background 0.25s ease,
+    box-shadow 0.25s ease;
 }
 
 .banner.is-visible {
-  max-height: 220px;
-  padding: 14px 20px;
+  max-height: 260px;
+  padding: 16px 20px;
   opacity: 1;
-  transform: translateY(0);
-  border-bottom-color: rgba(43, 26, 18, 0.18);
+  transform: translate(-50%, 0);
+  border-color: rgba(43, 26, 18, 0.18);
   background: rgba(255, 249, 236, 0.98);
-  box-shadow: 0 8px 20px rgba(10, 25, 15, 0.18);
+  box-shadow: 0 10px 24px rgba(10, 25, 15, 0.18);
 }
 
 .banner__text {
@@ -519,41 +523,48 @@ button {
   }
 }
 
-/* Floating menu inside the playground */
+/* Floating menu inside the playground — centered frosted card */
 .menu {
   position: absolute;
-  top: 16px;
-  bottom: 16px;
-  right: 16px;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
   width: 340px;
   z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 
 .controls {
-  height: 100%;
+  width: 100%;
+  max-height: min(70vh, 620px);
   overflow: auto;
   padding: 16px;
-  background: rgba(255, 249, 236, 0.98);
-  border: 3px solid var(--ink);
+  background: rgba(255, 249, 236, 0.78);
+  border: 3px solid rgba(43, 26, 18, 0.85);
   border-radius: 16px;
-  box-shadow: 0 10px 24px rgba(10, 25, 15, 0.28);
+  box-shadow: 0 12px 32px rgba(10, 25, 15, 0.28);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
 
 .menu__toggle {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  z-index: 41;
+  position: static;
+  min-width: 150px;
   min-height: 42px;
   padding: 0 20px;
   border: 3px solid var(--ink);
   border-radius: 999px;
-  background: var(--paper);
+  background: rgba(255, 249, 236, 0.86);
   color: var(--ink);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 5px 0 #d8b98a;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .menu__toggle:hover {
