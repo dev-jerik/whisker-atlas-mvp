@@ -1,0 +1,206 @@
+# Whisker Atlas — Project Brief
+
+**Document status:** Finalized MVP brief  
+**Product:** Whisker Atlas  
+**Version:** 1.0  
+**Date:** 2026-12-12
+
+---
+
+## 1. Overview
+
+Whisker Atlas is a standalone, browser-based raffle playground that turns a conventional name draw into a playful animated experience.
+
+Participants appear as individual coupon-like cards scattered across a responsive playground. An animated cat wanders between the coupons, pausing on selected participants before eventually reaching a winner. The winner is selected randomly before the cat begins moving, so the cat's route is purely an entertaining reveal and never determines the result.
+
+The application supports a preloaded demo experience and a separate actual raffle workflow. It requires no backend, database, account, or runtime external service.
+
+## 2. Product vision
+
+Make a simple raffle feel delightful and suspenseful without compromising fairness, clarity, or ease of use.
+
+The cat is the visual host of the raffle. Its movement creates anticipation, while the underlying selection logic remains independent, predictable, and testable.
+
+## 3. Target users
+
+People who need to conduct a small-to-medium raffle or random name draw in a casual setting, such as:
+
+- Family and friends.
+- Classrooms and school activities.
+- Small team or workplace activities.
+- Events and informal group games.
+
+The MVP is designed for one person operating the raffle on one device.
+
+## 4. Core experience
+
+1. Open Whisker Atlas.
+2. The app loads a predefined sample list and clearly labels it **Demo Mode**.
+3. The user can try a complete demo raffle.
+4. The user clears the demo entries and enters actual participant names, one per line.
+5. Each name appears as a coupon in the playground. Coupons show names only.
+6. The user chooses the duration for the next draw. The shortest available option is 15 seconds.
+7. The user starts the draw.
+8. The app selects a winner randomly from eligible participants before the cat begins exploring.
+9. The cat walks between coupon destinations, sometimes revisiting them. A coupon pulses only while the cat is sitting on it.
+10. The cat reaches the predetermined winner and remains on that coupon.
+11. A separate winner banner announces the name.
+12. The user selects **Next Draw** to remove that winner and proceed. The next draw does not start automatically.
+13. The process repeats until every participant has won.
+14. The app displays a completion message and offers a way to start a new raffle.
+
+## 5. Key product principles
+
+### Fairness first
+
+- The winner is selected randomly before cat movement.
+- Every eligible entry has an equal chance.
+- Cat movement, coupon placement, and visit history do not affect selection.
+- A participant can win only once in a raffle session.
+
+### Playful presentation
+
+- Coupons are visually distinct, readable, and non-overlapping.
+- The cat moves smoothly in any direction.
+- The cat may pass over coupons without selecting them.
+- Only a destination arrival counts as a visit.
+- The cat can revisit coupons.
+- The cat stays on the winner coupon until the user proceeds.
+
+### Clear progression
+
+- The winner announcement is separate from the playground.
+- The user controls progression with Next Draw.
+- Previous winners are removed from the eligible pool.
+- The final draw ends with a clear completed state.
+
+### Standalone and private
+
+- No backend or database.
+- No login or account.
+- No runtime API calls to external services.
+- No analytics, advertising, or tracking.
+- Participant names and results remain in the browser session.
+
+## 6. MVP feature set
+
+| Area | MVP capability |
+|---|---|
+| Participant entry | Manual multi-line entry, one name per line. |
+| Demo mode | Preloaded sample names and complete demo flow. |
+| Actual mode | User-entered names isolated from demo data. |
+| Coupons | Individual cards displaying participant names only. |
+| Layout | Randomized, responsive, collision-aware placement. |
+| Cat | Animated sprite/character with walking and thinking states. |
+| Navigation | Smooth horizontal, vertical, and diagonal movement. |
+| Visits | Random 0.8–2.0 second pause on each destination; revisits allowed. |
+| Winner | Randomly selected before exploration, independently of cat movement. |
+| Draw duration | User-configurable per draw; minimum 15 seconds; includes travel and pauses. |
+| Announcement | Dedicated winner banner outside the playground. |
+| Progression | Manual Next Draw action. |
+| Raffle completion | Completed message after all entries have won. |
+| Reset | Clear entries and reset winners, visits, timers, and progress. |
+
+## 7. Draw duration behavior
+
+The user selects a duration before each draw. Recommended presets are:
+
+- 15 seconds — Quick
+- 30 seconds — Balanced
+- 45 seconds — Relaxed
+- 60 seconds — Suspense
+- 90 seconds — Extended
+- 120 seconds — Long
+
+The duration is the total time budget from the start of exploration until the cat reaches the predetermined winner. It includes walking and coupon thinking pauses.
+
+The cat should adjust movement speed and the number of intermediate visits to fit the selected duration. Visit pauses remain randomized between 0.8 and 2.0 seconds when the remaining time allows. As the deadline approaches, the app prioritizes the final route to the winner. The cat is not required to visit every participant.
+
+The duration can be changed before a subsequent draw, but not while a draw is active. Each draw has its own timer.
+
+## 8. Demo and actual raffle modes
+
+### Demo Mode
+
+- Loaded with predefined sample names on first launch.
+- Clearly identified in the interface.
+- Uses the same functionality as an actual raffle.
+- Demo results are temporary and isolated.
+
+### Actual Mode
+
+- Prepared after the user clears the demo entries.
+- Names are entered manually by the user.
+- Does not mix with the predefined demo list.
+- Clearing the list resets the current raffle state.
+- Demo names must not automatically return after being cleared in the current session.
+
+## 9. UX layout
+
+The interface should have four clear regions:
+
+1. **Header:** Whisker Atlas identity and current mode.
+2. **Winner banner:** dedicated announcement area, inactive until a winner is reached.
+3. **Playground:** coupons and animated cat.
+4. **Controls:** participant setup, duration selection, Start Draw, Next Draw, and reset actions as appropriate to the current state.
+
+The winner banner must not overlay the playground. The playground should resize to fit the available area when the banner or controls are visible.
+
+## 10. Technical direction
+
+Recommended implementation:
+
+- React
+- TypeScript
+- Vite
+- CSS or CSS modules
+- A small dedicated cat animation controller, with any optional animation library bundled locally
+- Reducer/state-machine approach for raffle lifecycle
+- Browser Web Crypto API with unbiased index selection for winner selection
+
+Keep these concerns separate:
+
+- Raffle state and progression.
+- Winner selection.
+- Draw timing and destination orchestration.
+- Cat movement and animation.
+- Coupon layout and collision avoidance.
+- UI components and winner announcement.
+
+All runtime assets must be bundled with the application or served as part of the app itself. Build-time dependencies are acceptable if they do not require runtime external services.
+
+## 11. MVP success criteria
+
+The MVP is successful when:
+
+- A user can run a complete demo raffle immediately after opening the app.
+- A user can replace demo entries with an actual participant list.
+- Coupons remain readable and non-overlapping.
+- The cat moves smoothly and visits coupons without confusing pass-over with arrival.
+- The selected winner is independent of the cat's movement.
+- The winner is announced only after the cat reaches the winner coupon.
+- The user manually advances each draw.
+- No participant can win twice in one raffle.
+- The configured duration includes movement and visit pauses, with a minimum of 15 seconds.
+- The raffle completes correctly after the final participant wins.
+- The app runs without a backend, database, account, or runtime external service.
+
+## 12. Out of scope
+
+The MVP does not include:
+
+- Authentication or user accounts.
+- Backend or database.
+- Cloud synchronization or multi-user sessions.
+- CSV/Excel import or export.
+- Runtime third-party APIs.
+- Analytics, advertising, or tracking.
+- Guaranteed persistence after refresh.
+- Payments or paid raffle entries.
+- Certified lottery/audit functionality.
+
+## 13. Source of truth
+
+The companion document **`WHISKER_ATLAS_REQUIREMENTS.md`** contains the detailed functional requirements, non-functional requirements, state model, timing rules, architecture guidance, and acceptance criteria.
+
+When implementation decisions arise, follow the requirements document. If a requirement must change, update the requirements document and this brief together.

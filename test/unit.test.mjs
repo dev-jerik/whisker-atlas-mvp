@@ -1,0 +1,514 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  MAX_PARTICIPANTS,
+  inspectNames,
+  parseParticipants,
+} from "../src/raffle/participants.ts";
+import {
+  randomIndex,
+  secureRandomIndex,
+  selectWinner,
+  selectWinnerIndex,
+} from "../src/raffle/winnerSelection.ts";
+import {
+  MIN_DRAW_MS,
+  createSession,
+  raffleReducer,
+} from "../src/raffle/raffleReducer.ts";
+import {
+  DRAW_PRESETS,
+  FINAL_TOLERANCE_MS,
+  MAX_VISIT_PAUSE_MS,
+  MIN_VISIT_PAUSE_MS,
+  runDraw,
+} from "../src/raffle/drawController.ts";
+import {
+  CAT_HEIGHT,
+  CAT_WIDTH,
+  couponMetrics,
+  fontFor,
+  scatterCoupons,
+} from "../src/layout/couponLayout.ts";
+
+const people = (names) =>
+  names.map((name, index) => ({ id: `p${index}`, name }));
+
+const three = people(["Alice", "Bob", "Carol"]);
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function assertTilesFit(tiles, area) {
+  assert.ok(tiles.length > 0, "expected tiles");
+  for (const tile of tiles) {
+    assert.ok(
+      tile.x >= area.minX - 0.01 &&
+        tile.y >= area.minY - 0.01 &&
+        tile.x + tile.w <= area.maxX + 0.01 &&
+        tile.y + tile.h <= area.maxY + 0.01,
+      `tile outside area: ${tile.id} ${tile.x},${tile.y} ${tile.w}x${tile.h}`,
+    );
+  }
+  for (let i = 0; i < tiles.length; i += 1) {
+    for (let j = i + 1; j < tiles.length; j += 1) {
+      const a = tiles[i];
+      const b = tiles[j];
+      const overlap =
+        a.x < b.x + b.w &&
+        b.x < a.x + a.w &&
+        a.y < b.y + b.h &&
+        b.y < a.y + a.h;
+      assert.ok(!overlap, `tiles overlap: ${a.id} / ${b.id}`);
+    }
+  }
+}
+
+test("parsing: trims, skips blanks, keeps duplicates as separate entries", () => {
+  const result = parseParticipants("  Alice \n\nBob\r\n  Carol  ");
+  assert.equal(result.error, null);
+  assert.deepEqual(
+    result.participants.map((entry) => entry.name),
+    ["Alice", "Bob", "Carol"],
+  );
+  assert.equal(new Set(result.participants.map((entry) => entry.id)).size, 3);
+
+  const duplicates = parseParticipants("Same\nSame\nSame");
+  assert.equal(duplicates.error, null);
+  assert.equal(duplicates.participants.length, 3);
+  assert.equal(
+    new Set(duplicates.participants.map((entry) => entry.id)).size,
+    3,
+  );
+});
+
+test("parsing: empty input and the 200-participant cap", () => {
+  const empty = parseParticipants("\n \n");
+  assert.equal(empty.participants.length, 0);
+  assert.match(empty.error, /Add at least one name/);
+
+  const tooMany = parseParticipants(
+    Array.from({ length: MAX_PARTICIPANTS + 1 }, (_, index) => `P${index}`).join(
+      "\n",
+    ),
+  );
+  assert.equal(tooMany.participants.length, 0);
+  assert.match(tooMany.error, /200 or fewer/);
+
+  const exact = parseParticipants(
+    Array.from({ length: MAX_PARTICIPANTS }, (_, index) => `P${index}`).join(
+      "\n",
+    ),
+  );
+  assert.equal(exact.error, null);
+  assert.equal(exact.participants.length, MAX_PARTICIPANTS);
+});
+
+test("inspectNames: counts non-blank lines and reports the cap", () => {
+  assert.deepEqual(inspectNames("a\n\nb"), { count: 2, tooMany: false });
+  assert.deepEqual(inspectNames(""), { count: 0, tooMany: false });
+  const many = inspectNames(
+    Array.from({ length: MAX_PARTICIPANTS + 5 }, (_, index) => `P${index}`).join(
+      "\n",
+    ),
+  );
+  assert.equal(many.count, MAX_PARTICIPANTS + 5);
+  assert.equal(many.tooMany, true);
+});
+
+test("winner selection: deterministic indices and eligible-only lookup", () => {
+  assert.equal(selectWinnerIndex(three.map((entry) => entry.id), () => 0), 0);
+  assert.equal(
+    selectWinnerIndex(three.map((entry) => entry.id), (count) => count - 1),
+    2,
+  );
+  assert.equal(selectWinnerIndex([], () => 0), -1);
+
+  const eligible = ["p1", "p2"];
+  assert.equal(selectWinner(three, eligible, () => 0).id, "p1");
+  assert.equal(selectWinner(three, eligible, (count) => count - 1).id, "p2");
+  assert.equal(selectWinner(three, [], () => 0), null);
+});
+
+test("randomIndex: clamps and handles empty pools", () => {
+  assert.equal(randomIndex(0, () => 0.5), -1);
+  assert.equal(randomIndex(5, () => 0), 0);
+  assert.equal(randomIndex(5, () => 1), 4);
+  assert.equal(randomIndex(5, () => 0.999999999999), 4);
+});
+
+test("secureRandomIndex: total for edge counts and in range otherwise", () => {
+  assert.equal(secureRandomIndex(0), -1);
+  assert.equal(secureRandomIndex(1), 0);
+  for (let index = 0; index < 300; index += 1) {
+    const value = secureRandomIndex(7);
+    assert.ok(value >= 0 && value < 7);
+  }
+});
+
+test("reducer: createSession and SET_LIST reset the round", () => {
+  const session = createSession("demo", three, 30000);
+  assert.equal(session.state, "READY");
+  assert.equal(session.mode, "demo");
+  assert.deepEqual(session.eligibleIds, ["p0", "p1", "p2"]);
+  assert.deepEqual(session.winners, []);
+  assert.equal(session.drawDurationMs, 30000);
+
+  const replaced = raffleReducer(session, {
+    type: "SET_LIST",
+    participants: people(["Dana", "Eli"]),
+    mode: "actual",
+  });
+  assert.equal(replaced.state, "READY");
+  assert.equal(replaced.mode, "actual");
+  assert.deepEqual(replaced.eligibleIds, ["p0", "p1"]);
+  assert.equal(replaced.drawId, session.drawId + 1);
+});
+
+test("reducer: SET_DURATION enforces the 15s minimum and locks mid-draw", () => {
+  const session = createSession("demo", three, 30000);
+  assert.equal(raffleReducer(session, { type: "SET_DURATION", durationMs: 10000 }), session);
+  assert.equal(
+    raffleReducer(session, { type: "SET_DURATION", durationMs: MIN_DRAW_MS }).drawDurationMs,
+    15000,
+  );
+
+  const started = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerId: "p0",
+    durationMs: 15000,
+    startedAt: 1000,
+  });
+  assert.equal(
+    raffleReducer(started, { type: "SET_DURATION", durationMs: 45000 }),
+    started,
+  );
+});
+
+test("reducer: START_DRAW requires an eligible winner and locks the list", () => {
+  const session = createSession("actual", three, 30000);
+  const invalid = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerId: "missing",
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  assert.equal(invalid, session);
+
+  const started = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerId: "p1",
+    durationMs: 15000,
+    startedAt: 5000,
+  });
+  assert.equal(started.state, "EXPLORING");
+  assert.equal(started.currentWinnerId, "p1");
+  assert.equal(started.drawDeadline, 20000);
+  assert.deepEqual(started.visitedIds, []);
+  assert.equal(started.catState, "SELECT_DESTINATION");
+
+  const listEdit = raffleReducer(started, {
+    type: "SET_LIST",
+    participants: people(["Zoe"]),
+    mode: "actual",
+  });
+  assert.equal(listEdit, started);
+});
+
+test("reducer: visits record arrivals/departures and ignore out-of-turn events", () => {
+  const session = createSession("demo", three, 30000);
+  const started = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerId: "p0",
+    durationMs: 15000,
+    startedAt: 0,
+  });
+
+  const arrived = raffleReducer(started, { type: "VISIT_ARRIVED", id: "p1" });
+  assert.deepEqual(arrived.visitedIds, ["p1"]);
+  assert.equal(arrived.currentDestinationId, "p1");
+  assert.equal(arrived.catState, "THINKING");
+
+  const again = raffleReducer(arrived, { type: "VISIT_ARRIVED", id: "p1" });
+  assert.deepEqual(again.visitedIds, ["p1"]);
+
+  const departed = raffleReducer(again, { type: "VISIT_DEPARTED", id: "p1" });
+  assert.equal(departed.currentDestinationId, null);
+  assert.equal(departed.catState, "WALKING");
+
+  const spoof = { ...started, state: "WINNER_FOUND" };
+  const late = raffleReducer(spoof, { type: "VISIT_ARRIVED", id: "p2" });
+  assert.equal(late, spoof);
+  assert.equal(late.state, "WINNER_FOUND");
+  assert.deepEqual(late.visitedIds, []);
+  assert.notEqual(late, started);
+});
+
+test("reducer: winner is recorded, final winner completes, and Next Draw advances", () => {
+  const session = createSession("demo", three, 30000);
+  const started = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerId: "p0",
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
+  assert.equal(found.state, "WINNER_FOUND");
+  assert.equal(found.catState, "WINNER_IDLE");
+  assert.equal(found.currentDestinationId, "p0");
+  assert.equal(found.drawDeadline, null);
+  assert.deepEqual(found.winners.map((entry) => entry.id), ["p0"]);
+
+  const waiting = raffleReducer(found, { type: "WAITING_FOR_NEXT" });
+  assert.equal(waiting.state, "WAITING_FOR_NEXT_DRAW");
+
+  const next = raffleReducer(waiting, { type: "NEXT_DRAW" });
+  assert.equal(next.state, "READY");
+  assert.deepEqual(next.eligibleIds, ["p1", "p2"]);
+  assert.deepEqual(next.winners.map((entry) => entry.id), ["p0"]);
+  assert.equal(next.currentWinnerId, null);
+  assert.deepEqual(next.visitedIds, []);
+
+  const started2 = raffleReducer(next, {
+    type: "START_DRAW",
+    winnerId: "p1",
+    durationMs: 15000,
+    startedAt: 10000,
+  });
+  const found2 = raffleReducer(started2, { type: "WINNER_FOUND", id: "p1" });
+  const next2 = raffleReducer(found2, { type: "NEXT_DRAW" });
+  assert.equal(next2.state, "READY");
+  assert.deepEqual(next2.eligibleIds, ["p2"]);
+
+  const started3 = raffleReducer(next2, {
+    type: "START_DRAW",
+    winnerId: "p2",
+    durationMs: 15000,
+    startedAt: 20000,
+  });
+  const found3 = raffleReducer(started3, { type: "WINNER_FOUND", id: "p2" });
+  assert.equal(found3.state, "COMPLETED");
+  assert.deepEqual(found3.winners.map((entry) => entry.id), ["p0", "p1", "p2"]);
+  assert.deepEqual(found3.eligibleIds, []);
+
+  const newRaffle = raffleReducer(found3, { type: "NEW_RAFFLE" });
+  assert.equal(newRaffle.state, "READY");
+  assert.deepEqual(newRaffle.eligibleIds, ["p0", "p1", "p2"]);
+  assert.deepEqual(newRaffle.winners, []);
+});
+
+test("reducer: wrong winner id and premature next draw are ignored", () => {
+  const session = createSession("demo", three, 30000);
+  const started = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerId: "p0",
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  assert.equal(
+    raffleReducer(started, { type: "WINNER_FOUND", id: "p1" }),
+    started,
+  );
+  assert.equal(raffleReducer(session, { type: "NEXT_DRAW" }), session);
+});
+
+test("reducer: clear/reset/load-demo/set-list-empty transitions", () => {
+  const session = createSession("demo", three, 30000);
+  const cleared = raffleReducer(session, { type: "CLEAR_ENTRIES" });
+  assert.equal(cleared.state, "SETUP");
+  assert.equal(cleared.mode, "actual");
+  assert.equal(cleared.participants.length, 0);
+  assert.deepEqual(cleared.eligibleIds, []);
+  assert.deepEqual(cleared.winners, []);
+
+  const reset = raffleReducer(cleared, { type: "RESET" });
+  assert.equal(reset.state, "SETUP");
+  assert.equal(reset.mode, "actual");
+
+  const emptyList = raffleReducer(cleared, {
+    type: "SET_LIST",
+    participants: [],
+    mode: "actual",
+  });
+  assert.equal(emptyList.state, "SETUP");
+
+  const demo = raffleReducer(cleared, {
+    type: "LOAD_DEMO",
+    participants: people(["One", "Two"]),
+  });
+  assert.equal(demo.state, "READY");
+  assert.equal(demo.mode, "demo");
+  assert.deepEqual(demo.eligibleIds, ["p0", "p1"]);
+});
+
+test("draw engine: winner is fixed, optional visits happen, and the budget holds", async () => {
+  const ids = ["p0", "p1", "p2", "p3", "p4"];
+  const destinations = Object.fromEntries(
+    ids.map((id, index) => [id, { x: 300 + index * 200, y: 200 }]),
+  );
+  const winnerId = "p4";
+
+  let clock = 0;
+  const visits = [];
+  const moves = [];
+  let winner = null;
+  const deps = {
+    start: { x: 0, y: 0 },
+    destination: (id) => destinations[id] ?? null,
+    moveTo: async (destination, durationMs) => {
+      moves.push({ destination, durationMs, at: clock });
+      clock += durationMs;
+    },
+    onWalking: () => {},
+    onVisitArrived: (id) => visits.push(id),
+    onVisitDeparted: () => {},
+    onWinner: (id) => {
+      winner = id;
+    },
+    isCancelled: () => false,
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    randomPause: () => 1000,
+    random: () => 0.5,
+  };
+
+  const result = await runDraw(ids, winnerId, 15000, deps);
+  assert.equal(result, "winner");
+  assert.equal(winner, winnerId);
+  assert.ok(visits.length > 0, "expected at least one optional visit");
+  assert.ok(!visits.includes(winnerId), "winner must not be an optional stop");
+  assert.equal(moves.at(-1).destination.x, destinations[winnerId].x);
+  assert.equal(moves.at(-1).destination.y, destinations[winnerId].y);
+  assert.ok(
+    clock <= 15000 + FINAL_TOLERANCE_MS + 1,
+    `draw exceeded budget: ${clock}ms`,
+  );
+});
+
+test("draw engine: a single participant still fills the full duration", async () => {
+  const ids = ["p0"];
+  const destinations = { p0: { x: 900, y: 400 } };
+  let clock = 0;
+  const moves = [];
+  let winner = null;
+  const deps = {
+    start: { x: 0, y: 0 },
+    destination: (id) => destinations[id] ?? null,
+    moveTo: async (destination, durationMs) => {
+      moves.push({ destination, durationMs, at: clock });
+      clock += durationMs;
+    },
+    onWalking: () => {},
+    onVisitArrived: () => {},
+    onVisitDeparted: () => {},
+    onWinner: (id) => {
+      winner = id;
+    },
+    isCancelled: () => false,
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    randomPause: () => 1000,
+    random: () => 0.5,
+  };
+
+  const result = await runDraw(ids, "p0", 15000, deps);
+  assert.equal(result, "winner");
+  assert.equal(winner, "p0");
+  assert.equal(moves.at(-1).destination.x, 900);
+  assert.ok(
+    clock >= 15000 - 1 && clock <= 15000 + FINAL_TOLERANCE_MS + 1,
+    `draw did not fill its duration: ${clock}ms`,
+  );
+});
+
+test("draw engine: cancellation stops the run", async () => {
+  const ids = ["p0", "p1", "p2", "p3", "p4"];
+  const destinations = Object.fromEntries(
+    ids.map((id, index) => [id, { x: 300 + index * 200, y: 200 }]),
+  );
+  let clock = 0;
+  const deps = {
+    start: { x: 0, y: 0 },
+    destination: (id) => destinations[id] ?? null,
+    moveTo: async (_destination, durationMs) => {
+      clock += durationMs;
+    },
+    onWalking: () => {},
+    onVisitArrived: () => {},
+    onVisitDeparted: () => {},
+    onWinner: () => {},
+    isCancelled: () => clock >= 1500,
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    randomPause: () => 1000,
+    random: () => 0.5,
+  };
+  assert.equal(await runDraw(ids, "p4", 15000, deps), "cancelled");
+});
+
+test("layout: 12 demo coupons fit at full scale without overlap", () => {
+  const items = people(["Alex", "Bianca", "Carlo", "Diana", "Evan", "Fiona", "Gio", "Hana", "Ivan", "Jessa", "Kyle", "Lina"]).map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+  }));
+  const area = { minX: 54, minY: 46, maxX: 886, maxY: 674 };
+  const tiles = scatterCoupons(items, area, 14, mulberry32(7));
+  assert.equal(tiles.length, 12);
+  assert.ok(tiles.every((tile) => tile.scale === 1));
+  assertTilesFit(tiles, area);
+});
+
+test("layout: 200 coupons scale down and still fit without overlap", () => {
+  const items = Array.from({ length: 200 }, (_, index) => ({
+    id: `p${index}`,
+    name: `P${index}`,
+  }));
+  const area = { minX: 54, minY: 46, maxX: 886, maxY: 674 };
+  const tiles = scatterCoupons(items, area, 14, mulberry32(99));
+  assert.equal(tiles.length, 200);
+  assert.ok(tiles.every((tile) => tile.scale < 1));
+  assertTilesFit(tiles, area);
+});
+
+test("layout: empty input and long-name metrics", () => {
+  assert.deepEqual(
+    scatterCoupons([], { minX: 0, minY: 0, maxX: 100, maxY: 100 }),
+    [],
+  );
+  const short = couponMetrics("Alex");
+  assert.equal(short.fontSize, 20);
+  assert.equal(short.height, 96);
+  assert.equal(short.width, 84);
+
+  const long = couponMetrics("A".repeat(40));
+  assert.equal(fontFor("A".repeat(40)), 12);
+  assert.equal(long.fontSize, 12);
+  assert.equal(long.width, 332);
+  assert.equal(CAT_WIDTH, 92);
+  assert.equal(CAT_HEIGHT, 76);
+});
+
+test("draw presets include the 15s minimum and the supported ladder", () => {
+  assert.equal(DRAW_PRESETS[0].ms, 15000);
+  assert.deepEqual(
+    DRAW_PRESETS.map((preset) => preset.ms),
+    [15000, 30000, 45000, 60000, 90000, 120000],
+  );
+  assert.ok(MIN_VISIT_PAUSE_MS < MAX_VISIT_PAUSE_MS);
+  assert.ok(FINAL_TOLERANCE_MS > 0);
+});
