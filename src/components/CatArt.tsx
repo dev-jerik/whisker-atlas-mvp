@@ -5,7 +5,7 @@ export function CatArt() {
     <svg viewBox="0 0 240 200" xmlns="http://www.w3.org/2000/svg">
       <path
         className="tail"
-        d="M62 128c-34 4-52-18-44-52"
+        d="M74 134c-36 2-58-20-48-58"
         fill="none"
         stroke="#ef8f3f"
         strokeWidth="14"
@@ -13,24 +13,24 @@ export function CatArt() {
       />
 
       <g className="leg leg-far leg-left">
-        <rect x="70" y="128" width="16" height="44" rx="8" fill="#d97f35" />
-        <ellipse cx="78" cy="176" rx="14" ry="7" fill="#d97f35" />
+        <rect x="62" y="140" width="16" height="40" rx="8" fill="#d97f35" />
+        <ellipse cx="70" cy="184" rx="14" ry="7" fill="#d97f35" />
       </g>
       <g className="leg leg-far leg-right">
-        <rect x="140" y="128" width="16" height="44" rx="8" fill="#d97f35" />
-        <ellipse cx="148" cy="176" rx="14" ry="7" fill="#d97f35" />
+        <rect x="168" y="140" width="16" height="40" rx="8" fill="#d97f35" />
+        <ellipse cx="176" cy="184" rx="14" ry="7" fill="#d97f35" />
       </g>
 
-      <ellipse cx="120" cy="112" rx="72" ry="44" fill="#ffb46b" />
-      <ellipse cx="138" cy="130" rx="48" ry="26" fill="#ffe0bd" />
+      <ellipse cx="120" cy="122" rx="88" ry="42" fill="#ffb46b" />
+      <ellipse cx="142" cy="136" rx="52" ry="26" fill="#ffe0bd" />
 
       <g className="leg leg-near leg-left">
-        <rect x="86" y="136" width="20" height="46" rx="10" fill="#ffb46b" />
-        <ellipse cx="96" cy="186" rx="16" ry="8" fill="#ffb46b" />
+        <rect x="88" y="150" width="20" height="44" rx="10" fill="#ffb46b" />
+        <ellipse cx="98" cy="198" rx="16" ry="8" fill="#ffb46b" />
       </g>
       <g className="leg leg-near leg-right">
-        <rect x="158" y="136" width="20" height="46" rx="10" fill="#ffb46b" />
-        <ellipse cx="168" cy="186" rx="16" ry="8" fill="#ffb46b" />
+        <rect x="160" y="150" width="20" height="44" rx="10" fill="#ffb46b" />
+        <ellipse cx="170" cy="198" rx="16" ry="8" fill="#ffb46b" />
       </g>
 
       <g className="head">

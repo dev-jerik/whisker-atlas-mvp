@@ -1,7 +1,7 @@
 import type { Area, LayoutTile } from "../types";
 
-export const CAT_WIDTH = 32;
-export const CAT_HEIGHT = 26;
+export const CAT_WIDTH = 40;
+export const CAT_HEIGHT = 34;
 export const COUPON_HEIGHT = 80;
 export const LAYOUT_GAP = 14;
 

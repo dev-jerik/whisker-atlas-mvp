@@ -226,22 +226,61 @@ button {
   border: 0;
 }
 
-/* Winner banner — centered card; announcement above, action below */
-.banner {
+/* Shared overlay: playground blur/dim, sharp foreground */
+.overlay-layer {
   position: absolute;
-  top: 16px;
-  left: 50%;
-  z-index: 35;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.overlay-shade {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(10, 25, 15, 0.18), rgba(10, 25, 15, 0.62)),
+    rgba(10, 25, 15, 0.34);
+  -webkit-backdrop-filter: blur(6px) saturate(120%);
+  backdrop-filter: blur(6px) saturate(120%);
+}
+
+.overlay-content {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  width: min(680px, calc(100% - 32px));
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  outline: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .overlay-shade {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(10, 25, 15, 0.76);
+  }
+}
+
+/* Winner banner — centered card; announcement above, action below */
+.banner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(680px, 100%);
   max-height: 0;
   padding: 0 20px;
   overflow: hidden;
   opacity: 0;
-  transform: translate(-50%, -6px);
+  transform: scale(0.98);
   border: 3px solid transparent;
   border-radius: 16px;
   background: transparent;
@@ -260,9 +299,9 @@ button {
   padding: 16px 20px;
   opacity: 1;
   overflow-y: auto;
-  transform: translate(-50%, 0);
+  transform: scale(1);
   border-color: rgba(43, 26, 18, 0.18);
-  background: rgba(255, 249, 236, 0.98);
+  background: var(--paper-light);
   box-shadow: 0 10px 24px rgba(10, 25, 15, 0.18);
 }
 
@@ -396,19 +435,6 @@ button {
     repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 9px);
 }
 
-.playground.is-menu-open::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  background: radial-gradient(
-    circle at 50% 45%,
-    rgba(10, 25, 15, 0.22),
-    rgba(10, 25, 15, 0.58),
-  );
-  pointer-events: none;
-}
-
 /* Coupons */
 .coupon {
   position: absolute;
@@ -516,8 +542,8 @@ button {
   top: 0;
   left: 0;
   z-index: 30;
-  width: 32px;
-  height: 26px;
+  width: 40px;
+  height: 34px;
   pointer-events: none;
   transform: translate3d(-9999px, -9999px, 0);
   will-change: transform;
@@ -603,10 +629,6 @@ button {
 
 .cat.is-winner-idle svg {
   animation: cat-winner 2.4s ease-in-out infinite;
-}
-
-.cat.is-flipped svg {
-  transform: scaleX(-1);
 }
 
 .cat.is-selecting svg {
@@ -725,13 +747,9 @@ button {
 
 /* Floating menu inside the playground — centered frosted card */
 .menu {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 380px;
-  max-width: calc(100% - 24px);
-  z-index: 40;
+  position: relative;
+  width: 100%;
+  max-width: 380px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -743,12 +761,10 @@ button {
   max-height: min(78vh, 760px);
   overflow: auto;
   padding: 16px;
-  background: rgba(255, 249, 236, 0.9);
-  border: 3px solid rgba(43, 26, 18, 0.85);
+  background: var(--paper-light);
+  border: 3px solid var(--ink);
   border-radius: 16px;
   box-shadow: 0 12px 32px rgba(10, 25, 15, 0.28);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
 
 .menu__toggle {
@@ -1098,16 +1114,6 @@ button {
   margin: 0;
   font-size: 13px;
   color: var(--muted);
-}
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgba(10, 25, 15, 0.58);
 }
 
 .modal {

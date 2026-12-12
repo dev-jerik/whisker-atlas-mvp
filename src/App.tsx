@@ -9,6 +9,7 @@ import {
 } from "react";
 import { CatArt } from "./components/CatArt";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { Overlay } from "./components/Overlay";
 import { Controls } from "./components/Controls";
 import { Coupon } from "./components/Coupon";
 import { WinnerBanner } from "./components/WinnerBanner";
@@ -52,7 +53,6 @@ export default function App() {
   const [bulkDirty, setBulkDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [flipped, setFlipped] = useState(false);
   const [menuOpen, setMenuOpen] = useState(true);
   const [confirm, setConfirm] = useState<
     | {
@@ -154,11 +154,6 @@ export default function App() {
   }, [session.participants, bulkDirty]);
 
   useEffect(() => {
-    const playground = playgroundRef.current;
-    if (playground) playground.classList.toggle("is-menu-open", menuOpen);
-  }, [menuOpen]);
-
-  useEffect(() => {
     const key = session.participants.map((participant) => participant.id).join("|");
     if (key === layoutKeyRef.current) return;
     if (size.w <= 0 || size.h <= 0) return;
@@ -231,7 +226,6 @@ export default function App() {
           winnerTile.x + winnerTile.w / 2 - CAT_WIDTH / 2,
           winnerTile.y + CAT_TOP_INSET,
         );
-        setFlipped(false);
       }
       return;
     }
@@ -247,7 +241,6 @@ export default function App() {
       tile.x + tile.w / 2 - CAT_WIDTH / 2,
       tile.y + CAT_TOP_INSET,
     );
-    setFlipped(false);
   }, [
     session.state,
     session.eligibleIds,
@@ -273,8 +266,6 @@ export default function App() {
       catAnimRef.current?.cancel();
       const start = { ...catPosRef.current };
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setFlipped(destination.x > start.x + 1);
-
       const apply = (x: number, y: number) => {
         catPosRef.current = { x, y };
         cat.style.transform = `translate3d(${x}px, ${y}px, 0)`;
@@ -551,6 +542,10 @@ export default function App() {
     ? participantById.get(previousRecord.participantId) ?? null
     : null;
   const bannerWinner = currentWinnerParticipant ?? fallbackWinner;
+  const announcing =
+    session.state === "WINNER_FOUND" ||
+    session.state === "WAITING_FOR_NEXT_DRAW" ||
+    session.state === "COMPLETED";
   const canFinish =
     session.winnerHandling === "keep" &&
     (session.state === "WINNER_FOUND" ||
@@ -567,7 +562,6 @@ export default function App() {
     session.catState === "THINKING" ? "is-thinking" : "",
     session.catState === "WINNER_IDLE" ? "is-winner-idle" : "",
     session.catState === "SELECT_DESTINATION" ? "is-selecting" : "",
-    flipped ? "is-flipped" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -632,21 +626,6 @@ export default function App() {
       </header>
 
       <div className="stage">
-        <WinnerBanner
-          state={session.state}
-          winner={bannerWinner}
-          remaining={bannerRemaining}
-          participantCount={session.participants.length}
-          winnerHandling={session.winnerHandling}
-          winnerHistory={session.winnerHistory}
-          currentWinnerId={session.currentWinnerId}
-          finishedByUser={session.finishedByUser}
-          canFinish={canFinish}
-          onNextDraw={handleNextDraw}
-          onFinishRaffle={requestFinish}
-          onNewRaffle={requestNewRaffle}
-        />
-
         <div className="workspace">
           <main className="playground" ref={playgroundRef} aria-label="Raffle playground">
             {tiles.map((tile) => {
@@ -693,43 +672,72 @@ export default function App() {
             )}
           </main>
 
-          {showSetupPanel && (
-            <Controls
-              session={session}
-              canManage={canManage}
-              canChangeMode={canChangeMode}
-              bulkDraft={bulkDraft}
-              bulkDirty={bulkDirty}
-              error={error}
-              nameCount={preview.count}
-              tooMany={preview.tooMany}
-              everyoneHasWon={everyoneHasWon}
-              onBulkChange={handleBulkChange}
-              onCommitBulk={handleCommitBulk}
-              onAdd={handleAdd}
-              onEdit={handleEdit}
-              onRemove={handleRemove}
-              onLoadDemo={handleLoadDemo}
-              onClear={handleClear}
-              onStart={handleStart}
-              onNewRaffle={requestNewRaffle}
-              onDurationChange={(ms) =>
-                dispatch({ type: "SET_DURATION", durationMs: ms })
-              }
-              onWinnerHandlingChange={(mode) =>
-                dispatch({ type: "SET_WINNER_HANDLING", winnerHandling: mode })
-              }
-              menuOpen={menuOpen}
-            />
-          )}
+          <Overlay
+            active={showSetupPanel && menuOpen}
+            onEscape={() => setMenuOpen(false)}
+            label="Raffle controls"
+          >
+            {showSetupPanel && menuOpen ? (
+              <Controls
+                session={session}
+                canManage={canManage}
+                canChangeMode={canChangeMode}
+                bulkDraft={bulkDraft}
+                bulkDirty={bulkDirty}
+                error={error}
+                nameCount={preview.count}
+                tooMany={preview.tooMany}
+                everyoneHasWon={everyoneHasWon}
+                onBulkChange={handleBulkChange}
+                onCommitBulk={handleCommitBulk}
+                onAdd={handleAdd}
+                onEdit={handleEdit}
+                onRemove={handleRemove}
+                onLoadDemo={handleLoadDemo}
+                onClear={handleClear}
+                onStart={handleStart}
+                onNewRaffle={requestNewRaffle}
+                onDurationChange={(ms) =>
+                  dispatch({ type: "SET_DURATION", durationMs: ms })
+                }
+                onWinnerHandlingChange={(mode) =>
+                  dispatch({ type: "SET_WINNER_HANDLING", winnerHandling: mode })
+                }
+                menuOpen={menuOpen}
+              />
+            ) : null}
+          </Overlay>
         </div>
-      </div>
 
-      <ConfirmDialog
-        request={confirm}
-        onConfirm={handleConfirm}
-        onCancel={cancelConfirm}
-      />
+        <Overlay active={announcing} label="Winner announcement">
+          <WinnerBanner
+            state={session.state}
+            winner={bannerWinner}
+            remaining={bannerRemaining}
+            participantCount={session.participants.length}
+            winnerHandling={session.winnerHandling}
+            winnerHistory={session.winnerHistory}
+            currentWinnerId={session.currentWinnerId}
+            finishedByUser={session.finishedByUser}
+            canFinish={canFinish}
+            onNextDraw={handleNextDraw}
+            onFinishRaffle={requestFinish}
+            onNewRaffle={requestNewRaffle}
+          />
+        </Overlay>
+
+        <Overlay
+          active={Boolean(confirm)}
+          onEscape={cancelConfirm}
+          label="Confirmation"
+        >
+          <ConfirmDialog
+            request={confirm}
+            onConfirm={handleConfirm}
+            onCancel={cancelConfirm}
+          />
+        </Overlay>
+      </div>
     </div>
   );
 }
