@@ -2,7 +2,7 @@
 
 **Document status:** Finalized MVP brief  
 **Product:** Whisker Atlas  
-**Version:** 1.0  
+**Version:** 1.1  
 **Date:** 2026-12-12
 
 ---
@@ -62,6 +62,7 @@ The MVP is designed for one person operating the raffle on one device.
 
 - Coupons are visually distinct, readable, and non-overlapping.
 - The cat moves smoothly in any direction.
+- The cat keeps a side-facing or three-quarter body and a front-facing face; body and face are separate orientation properties.
 - The cat may pass over coupons without selecting them.
 - Only a destination arrival counts as a visit.
 - The cat can revisit coupons.
@@ -92,6 +93,8 @@ The MVP is designed for one person operating the raffle on one device.
 | Coupons | Individual cards displaying participant names only. |
 | Layout | Randomized, responsive, collision-aware placement. |
 | Cat | Animated sprite/character with walking and thinking states. |
+| Cat orientation | Side/three-quarter body; face stays front-facing; body and face are separate visual properties. |
+| Overlays | Modal floating components blur/dim the playground; foreground stays sharp; HUD remains non-modal. |
 | Navigation | Smooth horizontal, vertical, and diagonal movement. |
 | Visits | Random 0.8–2.0 second pause on each destination; revisits allowed. |
 | Winner | Randomly selected before exploration, independently of cat movement. |
@@ -146,7 +149,7 @@ The interface should have four clear regions:
 3. **Playground:** coupons and animated cat.
 4. **Controls:** participant setup, duration selection, Start Draw, Next Draw, and reset actions as appropriate to the current state.
 
-The winner banner must not overlay the playground. The playground should resize to fit the available area when the banner or controls are visible.
+The winner announcement is a modal overlay while a winner is waiting; it blurs and dims the playground and does not resize it. Setup and participant-management panels may also use overlay layers. Non-modal HUD elements remain visible without the overlay.
 
 ## 10. Technical direction
 
@@ -179,6 +182,8 @@ The MVP is successful when:
 - A user can replace demo entries with an actual participant list.
 - Coupons remain readable and non-overlapping.
 - The cat moves smoothly and visits coupons without confusing pass-over with arrival.
+- The cat keeps a side/three-quarter body and a front-facing face during movement and stops.
+- Modal floating components blur/dim the playground without moving coupons or the cat, while HUD elements stay non-modal.
 - The selected winner is independent of the cat's movement.
 - The winner is announced only after the cat reaches the winner coupon.
 - The user manually advances each draw.

@@ -3,10 +3,10 @@
 **Document status:** Finalized baseline for MVP + supplement  
 **Product:** Whisker Atlas  
 **Document type:** Functional and non-functional requirements  
-**Version:** 1.1  
+**Version:** 1.2  
 **Date:** 2026-12-12
 
-This version incorporates the additional UI/UX, draw-timing visibility, and winner-handling requirements. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place.
+This version incorporates the earlier UI/UX, draw-timing, winner-handling, cat appearance/orientation, and overlay/background-focus supplements. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place.
 
 ---
 
@@ -339,6 +339,65 @@ The raffle session has one winner-handling mode. It is selected during initial s
 | Remove Winner | Winner removed | Removed | Not allowed | Yes, when no eligible participants remain |
 | Keep Winner | Unchanged (full participant list) | Remains and is marked as a previous winner | Allowed | No; user may Finish Raffle or New Raffle/Reset |
 
+### 6.12 Cat appearance and orientation
+
+The cat's body orientation and facial orientation are separate visual properties. The body uses a side-facing or slightly three-quarter profile during gameplay; the face remains oriented toward the viewer/player and does not automatically follow the body's movement direction.
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CAT-041 | Must | The cat shall use a side-facing or slightly three-quarter body orientation during gameplay. |
+| CAT-042 | Must | The cat's face shall remain oriented toward the viewer/player rather than automatically following the body's movement direction. |
+| CAT-043 | Must | The cat's body orientation and face orientation shall be treated as separate visual properties. |
+| CAT-044 | Must | The cat shall maintain its front-facing facial expression while walking in different directions. |
+| CAT-045 | Must | The cat shall preserve its facial orientation when moving horizontally, vertically, or diagonally. |
+| CAT-046 | Must | The cat shall maintain a consistent body and face orientation when stopping on a participant coupon. |
+| CAT-047 | Must | The cat shall support appropriate walking, sitting, and thinking animations without losing its intended appearance. |
+| CAT-048 | Should | The cat shall support subtle head and facial movements to make its behavior feel more expressive and natural. |
+
+**Orientation rule:** The cat must not rotate the entire sprite to follow its movement direction. Body orientation communicates the walking posture; facial orientation remains toward the viewer. A diagonal move may use a three-quarter body pose without turning the face away from the viewer.
+
+**Animation rule:** Walking, sitting, and thinking animations must preserve the intended body/face split. State transitions must not flip, shear, or distort the face. The cat keeps the same body and face orientation when it stops on a participant coupon.
+
+**Relationship to movement requirements:** CAT-041–045 supersede FR-034 and FR-035. The cat's body is not required to turn to face horizontal or diagonal travel direction; the walking, stationary, and timing requirements (FR-036–FR-038) still apply. FR-032 (visual centering on the destination) and FR-040 (stay within the playground) are unchanged.
+
+### 6.13 Overlay and background focus
+
+Floating interface components that require user attention use a shared overlay system: the playground is blurred and dimmed, while the floating component remains sharp, opaque, and fully interactive. Ordinary HUD elements do not activate the overlay.
+
+| ID | Priority | Requirement |
+|---|---|---|
+| OVERLAY-FR-001 | Must | The application shall provide a reusable overlay system for floating interface components that require user attention. |
+| OVERLAY-FR-002 | Must | When a focus-requiring floating component is displayed, the playground behind it shall become visually blurred. |
+| OVERLAY-FR-003 | Must | The application shall apply a translucent dark overlay over the playground while a floating component is active. |
+| OVERLAY-FR-004 | Must | Floating components shall remain sharp, fully opaque, and visually prominent above the blurred background. |
+| OVERLAY-FR-005 | Must | Background blur and dimming shall affect the playground only and shall not affect the foreground floating component. |
+| OVERLAY-FR-006 | Must | The application shall remove the blur and dimming effects when the floating component is dismissed. |
+| OVERLAY-FR-007 | Must | The application shall prevent unintended interaction with the playground while a blocking modal or announcement is active. |
+| OVERLAY-FR-008 | Must | The overlay shall remain visible for the entire duration that its associated blocking component is displayed. |
+| OVERLAY-FR-009 | Must | The overlay system shall support winner announcements, menus, settings panels, and participant-management panels. |
+| OVERLAY-FR-010 | Must | The overlay system shall use consistent visual behavior across all supported floating components. |
+| OVERLAY-FR-011 | Must | Activating an overlay shall not change participant coupon positions, coupon dimensions, cat position, or playground layout. |
+| OVERLAY-FR-012 | Must | The application shall restore the normal playground appearance when the active floating component is closed. |
+| OVERLAY-FR-013 | Must | The winner announcement shall use the background overlay while displaying the winner, winner history, and Next Draw or Finish Raffle actions. |
+| OVERLAY-FR-014 | Should | Blocking floating components should only be dismissible through their intended actions. Tapping the background should not accidentally dismiss them. |
+
+**Component behavior:**
+
+| Component | Background behavior | Foreground behavior |
+|---|---|---|
+| Winner Announcement | Blur and dim playground | Display winner, winner history, and Next Draw / Finish Raffle actions clearly |
+| Main Menu | Blur and dim playground | Display menu options |
+| Settings Panel | Blur and dim playground | Display settings controls |
+| Participant Management | Blur and dim playground | Display participant editing interface |
+| Confirmation Dialog | Blur and dim playground | Display confirmation message and actions |
+| Non-modal HUD | No blur or dimming | Remain visible during gameplay |
+
+**Modal/non-modal rule:** The application shall distinguish modal from non-modal components. Small status labels, participant counters, and ordinary HUD elements shall not activate the blocking overlay system.
+
+**Winner announcement placement:** The winner announcement is a modal overlay while the application is in `WINNER_FOUND` or `WAITING_FOR_NEXT_DRAW`. It sits above the blurred/dimmed playground and does not resize or reposition the playground, coupons, or cat. This modifies ANN-007 and the banner-outside-the-playground layout guidance for the announcement state; the playground returns to its normal appearance when the announcement is dismissed or the next draw begins. During `EXPLORING`, no overlay is active (NFR-042).
+
+**Dismissal rule:** Blocking components are dismissed only through their intended actions (Next Draw, Finish Raffle, or the applicable close/confirm/cancel action). Tapping the backdrop does not dismiss them.
+
 ## 7. Non-functional requirements
 
 ### 7.1 Performance and animation
@@ -439,6 +498,36 @@ The raffle session has one winner-handling mode. It is selected during initial s
 | NFR-062 | Must | The application shall maintain a single authoritative winner-handling setting for the active raffle session. Store one mode value in the session; do not keep a parallel per-draw mode. Allow changes only before the first draw; reset/new-raffle behavior must be explicit. |
 | NFR-063 | Must | The application shall prevent race conditions between winner arrival, announcement, history updates, and next-draw actions. Use reducer state guards, a draw token for stale callbacks, idempotent WINNER_FOUND (exploration state + current winner + draw number), and Next Draw only in the waiting states. |
 | NFR-064 | Must | Resetting or starting a new raffle shall clear the prior session's winner history and session configuration before the new session begins. Clear history, reset eligibility/draw number, and reset or re-expose the mode choice; stale asynchronous callbacks must not touch the new session. |
+
+### 7.8 Overlay and background focus (non-functional)
+
+| ID | Priority | Requirement |
+|---|---|---|
+| OVERLAY-NFR-001 | Must | Background blur shall create a clear visual distinction between the foreground component and the playground. |
+| OVERLAY-NFR-002 | Must | Background dimming shall reduce the prominence of playground elements while retaining enough visibility to preserve game context. |
+| OVERLAY-NFR-003 | Must | Floating components shall maintain sufficient contrast, readable text, and clearly distinguishable actions. |
+| OVERLAY-NFR-004 | Must | Overlay styling shall remain consistent across all supported floating-component types. |
+| OVERLAY-NFR-005 | Must | Floating components shall remain within the visible viewport and respect mobile safe areas. |
+| OVERLAY-NFR-006 | Must | The foreground component shall not inherit the background blur effect. |
+| OVERLAY-NFR-007 | Must | Blur and dimming effects shall not cause noticeable degradation to cat animation or gameplay responsiveness on supported devices. |
+| OVERLAY-NFR-008 | Must | Displaying or hiding an overlay shall not cause layout shifts or unnecessary repositioning of playground elements. |
+| OVERLAY-NFR-009 | Should | Overlay transitions should be smooth, with an initial target duration of 200–300 milliseconds. |
+| OVERLAY-NFR-010 | Must | The application shall provide a dimming-only fallback when backdrop blur is unsupported or causes unacceptable performance degradation. |
+| OVERLAY-NFR-011 | Should | The application should respect reduced-motion preferences by minimizing or removing non-essential overlay transitions. |
+| OVERLAY-NFR-012 | Must | The overlay shall not interfere with the application's raffle state management or cat animation logic. |
+| OVERLAY-NFR-013 | Must | Floating components shall maintain readable text and sufficient contrast against their backgrounds. |
+| OVERLAY-NFR-014 | Must | Keyboard focus and assistive-technology access shall remain within the active modal component where applicable. |
+| OVERLAY-NFR-015 | Must | Interactive elements within floating components shall remain accessible and usable on touch devices. |
+
+### 7.9 Cat appearance and orientation (non-functional)
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CAT-NFR-041 | Must | Body and face orientation shall remain visually consistent across all animation frames. |
+| CAT-NFR-042 | Must | Separating body and face orientation shall not introduce visible distortion or unnatural character proportions. |
+| CAT-NFR-043 | Must | Animation transitions shall remain smooth when switching between walking, sitting, and thinking states. |
+| CAT-NFR-044 | Must | The cat's facial features shall remain recognizable at normal mobile gameplay scale. |
+| CAT-NFR-045 | Should | The implementation should use coordinated sprite frames or independently animated body and head layers to achieve the desired orientation. |
 
 ## 8. Timing and animation behavior
 
@@ -679,6 +768,49 @@ The MVP is acceptable when all of the following can be demonstrated:
 4. The session moves to completed with the full winner history retained.
 5. New Raffle returns to setup and allows the user to choose a different winner-handling mode.
 
+#### Scenario G — Winner announcement overlay
+
+1. A draw completes and the cat reaches the winning coupon.
+2. The winner announcement appears as a modal overlay over the playground.
+3. The playground behind the announcement is blurred and dimmed; the announcement remains sharp, opaque, readable, and prominent.
+4. Participant coupons and the cat do not move or resize because of the overlay.
+5. The user can interact with the winner, winner history, and Next Draw or Finish Raffle actions.
+6. The user cannot accidentally interact with playground elements while the announcement is active.
+7. The overlay remains active until the user selects Next Draw or Finish Raffle.
+8. Closing or advancing removes the blur and dimming and restores the normal playground appearance.
+
+#### Scenario H — Menu, settings, and participant-management overlay
+
+1. The user opens a menu, settings panel, or participant-management panel.
+2. The playground becomes blurred and dimmed; the active floating component remains sharp and interactive.
+3. Background interaction is blocked while the modal is active.
+4. Closing the floating component removes the blur and dimming.
+5. The playground returns to its original appearance without changing coupon positions or cat position.
+6. Tapping the background does not dismiss a blocking component.
+
+#### Scenario I — Mobile responsiveness
+
+1. The application displays a floating component on a supported mobile device.
+2. The floating component fits within the visible viewport and respects mobile safe areas.
+3. The playground becomes blurred and dimmed.
+4. The foreground component remains readable and usable.
+5. If blur is unsupported or causes unacceptable performance degradation, the application uses the dimming-only fallback.
+6. The overlay does not cause noticeable animation stuttering or layout shifts.
+
+#### Scenario J — Non-modal HUD
+
+1. The application displays ordinary gameplay information such as participant count or raffle status.
+2. The HUD remains visible without activating the background overlay.
+3. The cat and participant coupons remain fully visible and interactive as appropriate.
+
+#### Scenario K — Cat orientation during movement and stops
+
+1. The cat walks horizontally, vertically, and diagonally with a side-facing or three-quarter body.
+2. The face remains front-facing toward the viewer throughout.
+3. The cat stops on a coupon with the same body and face orientation.
+4. Walking, sitting, and thinking transitions remain smooth and free of distortion.
+5. The facial features remain recognizable at mobile gameplay scale.
+
 ## 11. Key implementation decisions
 
 | Topic | Final MVP decision |
@@ -814,4 +946,47 @@ The supplemental document is fully integrated into this specification. Its IDs a
 | FAIR-NFR-007 | Prevent race conditions | NFR-063, NFR-019 | New / strengthened |
 | FAIR-NFR-008 | Reset clears history/config | NFR-064 | New |
 
-**Supersession summary:** FR-072, NFR-017, FR-084, ANN-013, ANN-014, ANN-017, ANN-018, and ANN-020 are modified to be winner-handling-mode conditional. Keep Winner mode is an explicit second-chance exception to the former one-win-per-participant rule; Remove Winner mode retains it. All other original requirements remain in effect unless this document explicitly supersedes them.
+|| CAT-041 | Side/three-quarter body orientation | CAT-041 | New |
+|| CAT-042 | Face remains viewer-facing | CAT-042 | New |
+|| CAT-043 | Body and face orientation are separate | CAT-043 | New |
+|| CAT-044 | Front-facing expression while walking | CAT-044 | New |
+|| CAT-045 | Face orientation preserved in all movement directions | CAT-045 | New; supersedes FR-034/FR-035 |
+|| CAT-046 | Consistent body/face when stopped on a coupon | CAT-046 | New |
+|| CAT-047 | Walking, sitting, and thinking animations | CAT-047 | New / strengthened (FR-036–FR-038) |
+|| CAT-048 | Subtle head and facial movement | CAT-048 | New (Should) |
+|| CAT-NFR-041 | Orientation consistent across frames | CAT-NFR-041 | New |
+|| CAT-NFR-042 | No distortion or unnatural proportions | CAT-NFR-042 | New |
+|| CAT-NFR-043 | Smooth walking/sitting/thinking transitions | CAT-NFR-043 | New |
+|| CAT-NFR-044 | Facial features recognizable at mobile scale | CAT-NFR-044 | New |
+|| CAT-NFR-045 | Coordinated sprites or body/head layers | CAT-NFR-045 | New (Should) |
+|| OVERLAY-FR-001 | Reusable overlay system | OVERLAY-FR-001 | New |
+|| OVERLAY-FR-002 | Playground blurs when a modal is active | OVERLAY-FR-002 | New |
+|| OVERLAY-FR-003 | Translucent dark overlay over playground | OVERLAY-FR-003 | New |
+|| OVERLAY-FR-004 | Foreground sharp, opaque, prominent | OVERLAY-FR-004 | New |
+|| OVERLAY-FR-005 | Blur/dim affects playground only | OVERLAY-FR-005 | New |
+|| OVERLAY-FR-006 | Effects removed on dismissal | OVERLAY-FR-006 | New |
+|| OVERLAY-FR-007 | Background interaction blocked | OVERLAY-FR-007 | New |
+|| OVERLAY-FR-008 | Overlay persists for the component duration | OVERLAY-FR-008 | New |
+|| OVERLAY-FR-009 | Supports winner, menu, settings, participant panels | OVERLAY-FR-009 | New |
+|| OVERLAY-FR-010 | Consistent overlay behavior across components | OVERLAY-FR-010 | New |
+|| OVERLAY-FR-011 | No coupon/cat/layout changes when overlay opens | OVERLAY-FR-011 | New / strengthens FR-087, NFR-049 |
+|| OVERLAY-FR-012 | Normal playground restored on close | OVERLAY-FR-012 | New |
+|| OVERLAY-FR-013 | Winner announcement uses the overlay | OVERLAY-FR-013 | New; modifies ANN-007 and section 5 placement |
+|| OVERLAY-FR-014 | Blocking components not dismissed by backdrop tap | OVERLAY-FR-014 | New (Should) |
+|| OVERLAY-NFR-001 | Clear visual distinction foreground/background | OVERLAY-NFR-001 | New |
+|| OVERLAY-NFR-002 | Dimming preserves game context | OVERLAY-NFR-002 | New |
+|| OVERLAY-NFR-003 | Contrast, readable text, distinguishable actions | OVERLAY-NFR-003 | New |
+|| OVERLAY-NFR-004 | Consistent overlay styling | OVERLAY-NFR-004 | New |
+|| OVERLAY-NFR-005 | Foreground fits viewport and safe areas | OVERLAY-NFR-005 | New |
+|| OVERLAY-NFR-006 | Foreground does not inherit blur | OVERLAY-NFR-006 | New |
+|| OVERLAY-NFR-007 | No noticeable animation/responsiveness degradation | OVERLAY-NFR-007 | New |
+|| OVERLAY-NFR-008 | No layout shifts or unnecessary repositioning | OVERLAY-NFR-008 | New |
+|| OVERLAY-NFR-009 | Smooth 200–300 ms transition target | OVERLAY-NFR-009 | New (Should) |
+|| OVERLAY-NFR-010 | Dimming-only fallback when blur is unsuitable | OVERLAY-NFR-010 | New |
+|| OVERLAY-NFR-011 | Reduced-motion preference respected | OVERLAY-NFR-011 | New (Should) |
+|| OVERLAY-NFR-012 | No interference with raffle state or cat animation | OVERLAY-NFR-012 | New |
+|| OVERLAY-NFR-013 | Readable text and sufficient contrast | OVERLAY-NFR-013 | New |
+|| OVERLAY-NFR-014 | Keyboard/AT focus remains within modal | OVERLAY-NFR-014 | New |
+|| OVERLAY-NFR-015 | Touch-accessible interactive elements | OVERLAY-NFR-015 | New |
+
+**Supersession summary:** FR-072, NFR-017, FR-084, ANN-013, ANN-014, ANN-017, ANN-018, and ANN-020 are modified to be winner-handling-mode conditional. Keep Winner mode is an explicit second-chance exception to the former one-win-per-participant rule; Remove Winner mode retains it. FR-034 and FR-035 are superseded by CAT-041–045: the cat's body stays side-facing or three-quarter and its face stays front-facing; the whole sprite is not rotated to follow travel direction. ANN-007 and the winner-banner-outside-the-playground guidance in section 5 are modified for the winner announcement state, which is a modal overlay over a blurred/dimmed playground while waiting; the playground no longer resizes for that state. All other original requirements remain in effect unless this document explicitly supersedes them.
