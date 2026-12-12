@@ -15,8 +15,15 @@ Source of truth: `docs/WHISKER_ATLAS_REQUIREMENTS.md` and
 | 3 | UI: App, Coupon, Cat, WinnerBanner, setup panel, styles | Done — built and browser-verified desktop/mobile | `src/App.tsx`, `src/components/*`, `src/styles.css` |
 | 4 | Unit tests: parsing, selection, reducer, draw engine, layout | Done — `test/unit.test.mjs`, 20 passing | `test/unit.test.mjs` |
 | 5 | Build + browser verification (desktop/mobile, 15s draw, Next Draw, completion, duplicates, demo clear, long names, 201 error) | Done — see Verified below | `dist/`, local preview, live Pages |
-| 6 | Create GitHub repo, deploy Pages, verify live URL | In progress — repo/deploy next, then live check | `gh repo create`, Actions run |
-| 7 | README + final report | README written; final report after live check | `README.md` |
+| 6 | Create GitHub repo, deploy Pages, verify live URL | Done — repo created, Pages enabled, workflow green, live 200 | `dev-jerik/whisker-atlas-mvp`; run 48989668570 |
+| 7 | README + final report | Done — README.md, BUILD_PLAN.md, final report | `README.md` |
+
+## Deploy
+
+- Repo: https://github.com/dev-jerik/whisker-atlas-mvp (public)
+- Live: https://dev-jerik.github.io/whisker-atlas-mvp/
+- Workflow: Deploy to GitHub Pages, run 48989668570 (success); build + 20 tests green.
+- Pages: enabled with Source: GitHub Actions (workflow), main /.
 
 ## Verified
 
