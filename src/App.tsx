@@ -13,6 +13,7 @@ import { Coupon } from "./components/Coupon";
 import { WinnerBanner } from "./components/WinnerBanner";
 import { DEMO_TEXT, createDemoParticipants } from "./names";
 import { CAT_WIDTH, CAT_HEIGHT, scatterCoupons } from "./layout/couponLayout";
+import { filterTiles, scaleTiles } from "./layout/stableLayout";
 import {
   MAX_VISIT_PAUSE_MS,
   MIN_VISIT_PAUSE_MS,
@@ -26,7 +27,7 @@ import {
 import { inspectNames, parseParticipants } from "./raffle/participants";
 import { isCouponWinner } from "./raffle/reveal";
 import { selectWinner } from "./raffle/winnerSelection";
-import type { Point, RaffleSession } from "./types";
+import type { LayoutTile, Point, RaffleSession } from "./types";
 
 const INITIAL_DURATION_MS = 30000;
 const CAT_TOP_INSET = 2;
@@ -63,34 +64,42 @@ export default function App() {
   const dirty = draft !== committedDraft;
   const preview = useMemo(() => inspectNames(draft), [draft]);
 
-  const eligibleSet = useMemo(
-    () => new Set(session.eligibleIds),
-    [session.eligibleIds],
-  );
-  const eligibleParticipants = useMemo(
-    () => session.participants.filter((participant) => eligibleSet.has(participant.id)),
-    [session.participants, eligibleSet],
-  );
   const participantById = useMemo(
     () => new Map(session.participants.map((participant) => [participant.id, participant])),
     [session.participants],
   );
 
-  const tiles = useMemo(() => {
-    if (size.w <= 0 || size.h <= 0 || eligibleParticipants.length === 0) return [];
-    const area: {
-      minX: number;
-      minY: number;
-      maxX: number;
-      maxY: number;
-    } = {
+  const [layout, setLayout] = useState<{
+    tiles: LayoutTile[];
+    w: number;
+    h: number;
+  } | null>(null);
+  const layoutKeyRef = useRef("");
+
+  useEffect(() => {
+    const key = session.participants.map((participant) => participant.id).join("|");
+    if (key === layoutKeyRef.current) return;
+    if (size.w <= 0 || size.h <= 0) return;
+    layoutKeyRef.current = key;
+    const area = {
       minX: CAT_WIDTH / 2 + 8,
       minY: CAT_HEIGHT / 2 + 8,
       maxX: size.w - CAT_WIDTH / 2 - 8,
       maxY: size.h - CAT_HEIGHT / 2 - 8,
     };
-    return scatterCoupons(eligibleParticipants, area);
-  }, [eligibleParticipants, size.w, size.h]);
+    setLayout({ tiles: scatterCoupons(session.participants, area), w: size.w, h: size.h });
+  }, [session.participants, size.w, size.h]);
+
+  const tiles = useMemo(() => {
+    if (!layout) return [];
+    return scaleTiles(
+      filterTiles(layout.tiles, session.eligibleIds),
+      layout.w,
+      layout.h,
+      size.w,
+      size.h,
+    );
+  }, [layout, session.eligibleIds, size.w, size.h]);
 
   const tilesRef = useRef(tiles);
   useLayoutEffect(() => {

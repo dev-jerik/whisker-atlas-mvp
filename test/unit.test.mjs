@@ -32,6 +32,7 @@ import {
   scatterCoupons,
 } from "../src/layout/couponLayout.ts";
 import { isCouponWinner, isWinnerRevealed } from "../src/raffle/reveal.ts";
+import { filterTiles, scaleTiles } from "../src/layout/stableLayout.ts";
 
 const people = (names) =>
   names.map((name, index) => ({ id: `p${index}`, name }));
@@ -532,4 +533,32 @@ test("reveal: the winning coupon stays hidden until the cat arrives", () => {
   assert.equal(isWinnerRevealed("COMPLETED"), true);
   assert.equal(isCouponWinner("COMPLETED", winnerId, winnerId), true);
   assert.equal(isCouponWinner("COMPLETED", null, winnerId), false);
+});
+
+test("stable layout: filtering a winner keeps the remaining positions", () => {
+  const tiles = [
+    { id: "a", x: 10, y: 20, w: 80, h: 60, scale: 1 },
+    { id: "b", x: 120, y: 30, w: 90, h: 70, scale: 1 },
+    { id: "c", x: 230, y: 15, w: 70, h: 50, scale: 1 },
+  ];
+  const filtered = filterTiles(tiles, ["a", "c"]);
+  assert.deepEqual(filtered.map((tile) => tile.id), ["a", "c"]);
+  assert.equal(filtered[0].x, 10);
+  assert.equal(filtered[1].x, 230);
+});
+
+test("stable layout: scaling preserves order and relative geometry", () => {
+  const tiles = [
+    { id: "a", x: 10, y: 20, w: 80, h: 60, scale: 1 },
+    { id: "b", x: 120, y: 30, w: 90, h: 70, scale: 1 },
+  ];
+  const scaled = scaleTiles(tiles, 1000, 700, 800, 560);
+  assert.deepEqual(scaled.map((tile) => tile.id), tiles.map((tile) => tile.id));
+  const scale = 0.8;
+  const offsetX = (800 - 1000 * scale) / 2;
+  const offsetY = (560 - 700 * scale) / 2;
+  assert.equal(scaled[0].x, tiles[0].x * scale + offsetX);
+  assert.equal(scaled[0].y, tiles[0].y * scale + offsetY);
+  assert.equal(scaled[0].w, tiles[0].w * scale);
+  assert.equal(scaled[0].scale, tiles[0].scale * scale);
 });
