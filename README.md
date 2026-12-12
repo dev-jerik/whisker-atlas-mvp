@@ -35,8 +35,6 @@ included in this repo:
   winner, rearranges the remaining coupons, and does not auto-start. The
   process repeats until everyone has won, then shows completion and **New
   Raffle** (keeps the list, resets winners).
-- When the menu is open or the winner announcement is showing, the cat portrait
-  gets a spotlight, warm glow, and gentle pulse in the playground.
 - In-memory session only; refreshing resets it. There is no localStorage.
 
 ## Develop

@@ -292,41 +292,6 @@ button {
   pointer-events: none;
 }
 
-.playground.is-menu-open .cat,
-.playground.is-announcement-open .cat {
-  filter:
-    drop-shadow(0 0 10px rgba(255, 230, 150, 0.95))
-    drop-shadow(0 0 26px rgba(255, 180, 40, 0.65));
-  animation: cat-portrait-glow 1.2s ease-in-out infinite alternate;
-}
-
-.playground.is-menu-open .cat::before,
-.playground.is-announcement-open .cat::before {
-  content: "";
-  position: absolute;
-  inset: -34px;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 226, 140, 0.55),
-    rgba(255, 180, 60, 0.18) 45%,
-    transparent 70%
-  );
-  pointer-events: none;
-}
-
-@keyframes cat-portrait-glow {
-  from {
-    filter: drop-shadow(0 0 6px rgba(255, 230, 150, 0.65))
-      drop-shadow(0 0 16px rgba(255, 180, 40, 0.35));
-  }
-  to {
-    filter: drop-shadow(0 0 16px rgba(255, 240, 190, 1))
-      drop-shadow(0 0 36px rgba(255, 190, 50, 0.8));
-  }
-}
-
 /* Coupons */
 .coupon {
   position: absolute;

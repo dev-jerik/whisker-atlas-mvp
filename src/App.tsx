@@ -77,17 +77,10 @@ export default function App() {
   } | null>(null);
   const layoutKeyRef = useRef("");
 
-    const announcementVisible =
-        session.state === "WINNER_FOUND" ||
-        session.state === "WAITING_FOR_NEXT_DRAW" ||
-        session.state === "COMPLETED";
-
-      useEffect(() => {
-        const playground = playgroundRef.current;
-        if (!playground) return;
-        playground.classList.toggle("is-menu-open", menuOpen);
-        playground.classList.toggle("is-announcement-open", announcementVisible);
-      }, [menuOpen, announcementVisible, session.state]);
+    useEffect(() => {
+      const playground = playgroundRef.current;
+      if (playground) playground.classList.toggle("is-menu-open", menuOpen);
+    }, [menuOpen]);
 
     useEffect(() => {
     const key = session.participants.map((participant) => participant.id).join("|");
