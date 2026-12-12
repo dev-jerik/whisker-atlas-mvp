@@ -60,6 +60,50 @@ button {
   border-bottom: 3px solid var(--ink);
 }
 
+.topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 4px 0 #d8b98a;
+}
+
+.menu-toggle:hover {
+  background: #fffdf6;
+}
+
+.menu-toggle:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #d8b98a;
+}
+
+.menu-toggle svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.menu-toggle.is-open {
+  background: #ffe08a;
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -233,6 +277,19 @@ button {
     radial-gradient(circle at 16% 10%, rgba(255, 255, 255, 0.14), transparent 42%),
     radial-gradient(circle at 84% 90%, rgba(0, 0, 0, 0.18), transparent 48%),
     repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 9px);
+}
+
+.playground.is-menu-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(10, 25, 15, 0.22),
+    rgba(10, 25, 15, 0.58),
+  );
+  pointer-events: none;
 }
 
 /* Coupons */
@@ -565,6 +622,15 @@ button {
   box-shadow: 0 5px 0 #d8b98a;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+}
+
+.menu__toggle:hover {
+  background: #fffdf6;
+}
+
+.menu__toggle:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #d8b98a;
 }
 
 .menu__toggle:hover {

@@ -53,6 +53,7 @@ export default function App() {
   );
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [flipped, setFlipped] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(true);
 
   const playgroundRef = useRef<HTMLElement>(null);
   const catRef = useRef<HTMLDivElement>(null);
@@ -76,7 +77,12 @@ export default function App() {
   } | null>(null);
   const layoutKeyRef = useRef("");
 
-  useEffect(() => {
+    useEffect(() => {
+      const playground = playgroundRef.current;
+      if (playground) playground.classList.toggle("is-menu-open", menuOpen);
+    }, [menuOpen]);
+
+    useEffect(() => {
     const key = session.participants.map((participant) => participant.id).join("|");
     if (key === layoutKeyRef.current) return;
     if (size.w <= 0 || size.h <= 0) return;
@@ -414,15 +420,34 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand__mark" aria-hidden="true">
-            🐱
-          </span>
-          <div className="brand__text">
-            <h1>Whisker Atlas</h1>
-            <span className={`pill pill--${session.mode}`}>
-              {session.mode === "demo" ? "Demo Mode" : "Actual Mode"}
+        <div className="topbar__left">
+          <button
+            type="button"
+            className={`menu-toggle${menuOpen ? " is-open" : ""}`}
+            onClick={() => setMenuOpen((value) => !value)}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" />
+              </svg>
+            )}
+          </button>
+          <div className="brand">
+            <span className="brand__mark" aria-hidden="true">
+              🐱
             </span>
+            <div className="brand__text">
+              <h1>Whisker Atlas</h1>
+              <span className={`pill pill--${session.mode}`}>
+                {session.mode === "demo" ? "Demo Mode" : "Actual Mode"}
+              </span>
+            </div>
           </div>
         </div>
         <div className="stats">
@@ -500,6 +525,7 @@ export default function App() {
           onStart={handleStart}
           onReset={handleReset}
           onDurationChange={(ms) => dispatch({ type: "SET_DURATION", durationMs: ms })}
+          menuOpen={menuOpen}
         />
       </div>
       </div>
