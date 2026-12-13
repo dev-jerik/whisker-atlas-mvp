@@ -43,6 +43,7 @@ import {
 } from "../src/layout/couponLayout.ts";
 import { isCouponWinner, isWinnerRevealed } from "../src/raffle/reveal.ts";
 import { filterTiles, scaleTiles } from "../src/layout/stableLayout.ts";
+import { STORAGE_KEY, loadSetup, normalizeSetup, saveSetup } from "../src/storage.ts";
 
 const people = (names) =>
   names.map((name, index) => ({ id: `p${index}`, name }));
@@ -1209,4 +1210,113 @@ test("stable layout: scaling preserves order and relative geometry", () => {
   assert.equal(scaled[0].y, tiles[0].y * scale + offsetY);
   assert.equal(scaled[0].w, tiles[0].w * scale);
   assert.equal(scaled[0].scale, tiles[0].scale * scale);
+});
+
+function memoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, String(value));
+    },
+    removeItem: (key) => {
+      data.delete(key);
+    },
+    clear: () => data.clear(),
+    key: (index) => [...data.keys()][index] ?? null,
+    get length() {
+      return data.size;
+    },
+  };
+}
+
+test("storage: round-trips setup and clamps the winner count", () => {
+  const storage = memoryStorage();
+  const setup = {
+    participants: [
+      { id: "a", name: "Alice" },
+      { id: "b", name: "Bob" },
+      { id: "c", name: "Carol" },
+    ],
+    winnerCount: 99,
+    winnerHandling: "keep",
+    drawDurationMs: 45000,
+  };
+  saveSetup(setup, storage);
+  const loaded = loadSetup(storage);
+  assert.ok(loaded);
+  assert.deepEqual(loaded.participants, setup.participants);
+  assert.equal(loaded.winnerCount, 3);
+  assert.equal(loaded.winnerHandling, "keep");
+  assert.equal(loaded.drawDurationMs, 45000);
+});
+
+test("storage: an empty list persists as empty instead of restoring defaults", () => {
+  const storage = memoryStorage();
+  saveSetup(
+    {
+      participants: [],
+      winnerCount: 1,
+      winnerHandling: "remove",
+      drawDurationMs: 30000,
+    },
+    storage,
+  );
+  const loaded = loadSetup(storage);
+  assert.ok(loaded);
+  assert.equal(loaded.participants.length, 0);
+  assert.equal(loaded.winnerCount, 1);
+});
+
+test("storage: corrupt or incompatible data falls back to null", () => {
+  assert.equal(normalizeSetup(null), null);
+  assert.equal(normalizeSetup({ participants: "nope" }), null);
+  assert.equal(normalizeSetup({ participants: [{ id: "a", name: "   " }] }), null);
+  assert.equal(normalizeSetup({ participants: [{ name: "No id" }] }), null);
+
+  const broken = memoryStorage({ [STORAGE_KEY]: "{not json" });
+  assert.equal(loadSetup(broken), null);
+});
+
+test("storage: repairs duplicate ids and rejects oversized lists", () => {
+  const normalized = normalizeSetup({
+    participants: [
+      { id: "same", name: "A" },
+      { id: "same", name: "B" },
+      { id: "c", name: "C" },
+    ],
+    winnerCount: 2,
+    winnerHandling: "remove",
+    drawDurationMs: 30000,
+  });
+  assert.ok(normalized);
+  assert.equal(normalized.participants.length, 3);
+  assert.equal(new Set(normalized.participants.map((p) => p.id)).size, 3);
+
+  const tooLarge = normalizeSetup({
+    participants: Array.from({ length: 201 }, (_, index) => ({
+      id: `p${index}`,
+      name: `P${index}`,
+    })),
+    winnerCount: 1,
+    winnerHandling: "remove",
+    drawDurationMs: 30000,
+  });
+  assert.equal(tooLarge, null);
+});
+
+test("storage: invalid settings fall back to safe defaults", () => {
+  const normalized = normalizeSetup({
+    participants: [
+      { id: "a", name: "Alice" },
+      { id: "b", name: "Bob" },
+    ],
+    winnerCount: 0,
+    winnerHandling: "sideways",
+    drawDurationMs: 5000,
+  });
+  assert.ok(normalized);
+  assert.equal(normalized.winnerCount, 1);
+  assert.equal(normalized.winnerHandling, "remove");
+  assert.equal(normalized.drawDurationMs, 30000);
 });

@@ -50,7 +50,7 @@ This document defines the MVP behavior and implementation constraints. It is int
 - Conditional winner removal: Remove Winner mode removes each winner after the draw; Keep Winner mode keeps coupons and winners eligible for repeat wins.
 - Completion state in Remove Winner mode when fewer than the configured number of eligible participants remain; Keep Winner mode does not auto-complete and provides a way to finish or reset the session.
 - Reset and new-raffle workflow.
-- In-memory session state; no account or server persistence required.
+- Participant list and draw settings persist in the browser after refresh; active draw progress and winner history do not.
 
 ### Out of scope for the MVP
 
@@ -61,7 +61,7 @@ This document defines the MVP behavior and implementation constraints. It is int
 - Payments, ticket purchases, or paid-entry functionality.
 - Public share links, hosted raffle rooms, or real-time multi-user synchronization.
 - Analytics, advertising, or tracking.
-- Guaranteed persistence after refresh or browser closure.
+- Server-side storage, accounts, or cross-device sync.
 - Sound effects or music unless separately approved and specified.
 
 ## 4. Terminology
@@ -494,8 +494,8 @@ The winner count is a pre-draw setting for each draw. It is not a separate parti
 | NFR-028 | Must | The application must not require user authentication. |
 | NFR-029 | Must | The application must not include analytics, advertising, or tracking in the MVP. |
 | NFR-030 | Must | The application must not require a backend, hosted database, or server-side raffle processing. |
-| NFR-031 | Must | Raffle state may remain in browser memory for the active session. |
-| NFR-032 | Must | The MVP must not promise persistence after refresh or browser closure. |
+| NFR-031 | Must | Raffle state is held in browser memory for the active session, while the setup is persisted locally per NFR-032. |
+| NFR-032 | Must | The participant list, winner count, winner-handling mode, and draw duration shall persist in browser storage and be restored after a refresh. An active draw and winner history are not restored; the raffle returns to READY with the saved setup. |
 | NFR-033 | Must | The application must not make runtime API calls to external services. |
 | NFR-034 | Must | Required images, sprites, fonts, and other runtime assets must be bundled with the application or otherwise served as part of the app deployment. |
 
@@ -776,6 +776,7 @@ The MVP is acceptable when all of the following can be demonstrated:
 24. The winner count cannot be changed during a draw and persists across a reset.
 25. A draw is blocked, with a clear explanation, when the configured count exceeds the eligible participants.
 26. In Remove Winner mode, the raffle completes when fewer than the configured number of participants remain.
+27. Refreshing restores the participant list, winner count, winner-handling mode, and draw duration; an active draw or winner history is not restored.
 
 ### Supplement scenarios
 
@@ -908,7 +909,7 @@ The MVP is acceptable when all of the following can be demonstrated:
 | Winner count | Configurable per draw, 1–eligible, locked during a draw, set before the first draw, and persistent across reset. |
 | Default entries | Predefined on first launch and part of the single participant list; no demo mode or demo wording. |
 | User entries | Edited or replaced in the same single list; no separate actual mode or demo-to-actual transition. |
-| Persistence | In-memory session state for MVP; refresh may reset the session. |
+| Persistence | Participants and draw settings persist in browser storage across refresh; active draw progress and winner history reset. |
 | Backend/services | None required; no runtime external service calls. |
 
 ## 12. Assumptions and boundaries

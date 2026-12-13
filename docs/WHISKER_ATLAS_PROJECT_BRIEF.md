@@ -189,6 +189,7 @@ The MVP is successful when:
 - The draw is blocked, with a clear explanation, when the winner count exceeds the eligible participants.
 - In Remove Winner mode, the raffle completes correctly when fewer than the configured number of participants remains.
 - The app runs without a backend, database, account, or runtime external service.
+- The participant list and draw settings survive a refresh in browser storage; active draw progress and history do not.
 
 ## 12. Out of scope
 
@@ -200,7 +201,7 @@ The MVP does not include:
 - CSV/Excel import or export.
 - Runtime third-party APIs.
 - Analytics, advertising, or tracking.
-- Guaranteed persistence after refresh.
+- Server-side storage or cross-device sync.
 - Payments or paid raffle entries.
 - Certified lottery/audit functionality.
 

@@ -36,6 +36,7 @@ import { MAX_PARTICIPANTS, inspectNames, parseParticipants } from "./raffle/part
 import { isCouponWinner } from "./raffle/reveal";
 import { selectWinners } from "./raffle/winnerSelection";
 import { visiblePreviousWinnerIds as getVisiblePreviousWinnerIds } from "./raffle/winnerHistory";
+import { loadSetup, saveSetup } from "./storage";
 import type { LayoutTile, Point, RaffleSession } from "./types";
 
 const INITIAL_DURATION_MS = 30000;
@@ -51,11 +52,20 @@ const LOCKED_STATES = new Set([
 ]);
 
 function initSession(): RaffleSession {
+  const saved = loadSetup();
+  if (!saved) {
+    return createSession(
+      createDefaultParticipants(),
+      INITIAL_DURATION_MS,
+      "remove",
+      1,
+    );
+  }
   return createSession(
-    createDefaultParticipants(),
-    INITIAL_DURATION_MS,
-    "remove",
-    1,
+    saved.participants,
+    saved.drawDurationMs,
+    saved.winnerHandling,
+    saved.winnerCount,
   );
 }
 
@@ -76,6 +86,22 @@ export default function App() {
       }
     | null
   >(null);
+
+  // Keep the setup (participant list and draw settings) in local storage so a
+  // refresh restores it. Active draw progress and history are not restored.
+  useEffect(() => {
+    saveSetup({
+      participants: session.participants,
+      winnerCount: session.winnerCount,
+      winnerHandling: session.winnerHandling,
+      drawDurationMs: session.drawDurationMs,
+    });
+  }, [
+    session.participants,
+    session.winnerCount,
+    session.winnerHandling,
+    session.drawDurationMs,
+  ]);
 
   const playgroundRef = useRef<HTMLElement>(null);
   const catRef = useRef<HTMLDivElement>(null);
