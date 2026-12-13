@@ -1,8 +1,8 @@
 # Whisker Atlas — Project Brief
 
-**Document status:** Finalized MVP brief  
+**Document status:** Finalized MVP brief (v1.3: single default participant list; per-draw winner count)  
 **Product:** Whisker Atlas  
-**Version:** 1.2
+**Version:** 1.3
 **Date:** 2026-12-13
 
 ---
@@ -13,7 +13,7 @@ Whisker Atlas is a standalone, browser-based raffle playground that turns a conv
 
 Participants appear as individual coupon-like cards scattered across a responsive playground. An animated cat wanders between the coupons, pausing on selected participants before eventually reaching a winner. The winner is selected randomly before the cat begins moving, so the cat's route is purely an entertaining reveal and never determines the result.
 
-The application supports a preloaded demo experience and a separate actual raffle workflow. It requires no backend, database, account, or runtime external service.
+The application starts with predefined default participant entries in a single shared list, with no separate demo mode, and can be edited or replaced with actual participant names. It requires no backend, database, account, or runtime external service.
 
 ## 2. Product vision
 
@@ -35,17 +35,17 @@ The MVP is designed for one person operating the raffle on one device.
 ## 4. Core experience
 
 1. Open Whisker Atlas.
-2. The app loads a predefined sample list and clearly labels it **Demo Mode**.
-3. The user can try a complete demo raffle.
-4. The user clears the demo entries and enters actual participant names, one per line.
+2. The app loads a predefined default participant list in a single shared list, with no demo label.
+3. The user can run a complete raffle with those entries.
+4. The user can edit, remove, or replace those entries with actual participant names, one per line.
 5. Each name appears as a coupon in the playground. Coupons show names only.
 6. The user configures the draw duration before starting. The shortest available option is 15 seconds.
 7. The user starts the draw.
-8. The app selects a winner randomly from eligible participants before the cat begins exploring.
+8. The app selects the configured number of winners randomly from eligible participants before the cat begins exploring.
 9. The cat walks between coupon destinations, sometimes revisiting them. A coupon pulses only while the cat is sitting on it.
-10. The cat reaches the predetermined winner and remains on that coupon.
-11. A separate winner banner announces the name.
-12. The user selects **Next Draw**. The app applies the global winner-handling mode: Remove Winner removes that winner from the eligible pool and playground; Keep Winner keeps the coupon and eligibility. The next draw starts automatically, and the cat pulses at its starting position with a randomized pulse before moving.
+10. The cat reaches every predetermined winner and remains on the final one.
+11. A separate winner banner announces the names.
+12. The user selects **Next Draw**. The app applies the global winner-handling mode: Remove Winner removes those winners from the eligible pool and playground; Keep Winner keeps the coupons and eligibility. The next draw starts automatically, and the cat pulses at its starting position with a randomized pulse before moving.
 13. In Remove Winner mode the process repeats until every participant has won. In Keep Winner mode it is a second-chance mode: the same participant may win again, and the user continues until choosing **Finish Raffle** or **New Raffle/Reset**.
 14. The app shows the winner history (including draw numbers and repeat wins) and a completion or finish state, and offers a clear way to start a new raffle.
 
@@ -66,7 +66,7 @@ The MVP is designed for one person operating the raffle on one device.
 - The cat may pass over coupons without selecting them.
 - Only a destination arrival counts as a visit.
 - The cat can revisit coupons.
-- The cat stays on the winner coupon until the user proceeds.
+- The cat stays on the final winner coupon until the user proceeds.
 
 ### Clear progression
 
@@ -88,8 +88,8 @@ The MVP is designed for one person operating the raffle on one device.
 | Area | MVP capability |
 |---|---|
 | Participant entry | Manual multi-line entry, one name per line. |
-| Demo mode | Preloaded sample names and complete demo flow. |
-| Actual mode | User-entered names isolated from demo data. |
+| Default entries | Predefined sample names in the single participant list; complete raffle flow. |
+| Participant list | One editable list; default entries and user entries are interchangeable. |
 | Coupons | Individual cards displaying participant names only. |
 | Layout | Randomized, responsive, collision-aware placement. |
 | Cat | Animated sprite/character with walking and thinking states. |
@@ -103,7 +103,7 @@ The MVP is designed for one person operating the raffle on one device.
 | Participant management | Add, edit, and remove individual names before the first draw; duplicates stay separate; bulk replacement only before the first draw. |
 | Announcement | Dedicated winner banner outside the playground, with winner history (draw numbers and repeat wins). |
 | Progression | Next Draw auto-starts the next draw; Finish Raffle in Keep Winner mode; New Raffle/Reset. |
-| Raffle completion | Remove Winner completes when no eligible participants remain; Keep Winner does not auto-complete and offers Finish Raffle. |
+| Raffle completion | Remove Winner completes when fewer than the configured number of eligible participants remain; Keep Winner does not auto-complete and offers Finish Raffle. |
 | Reset | Clear entries and reset winners, visits, timers, and progress. |
 
 ## 7. Draw duration behavior
@@ -117,35 +117,28 @@ The user selects a duration before a draw. Recommended presets are:
 - 90 seconds — Extended
 - 120 seconds — Long
 
-The duration is the total time budget from the start of exploration until the cat reaches the predetermined winner. It includes walking and coupon thinking pauses.
+The duration is the total time budget from the start of exploration until the cat reaches the predetermined winners. It includes walking and coupon thinking pauses.
 
-The cat should adjust movement speed and the number of intermediate visits to fit the selected duration. Visit pauses remain randomized between 0.8 and 2.0 seconds when the remaining time allows. As the deadline approaches, the app prioritizes the final route to the winner. The cat is not required to visit every participant.
+The cat should adjust movement speed and the number of intermediate visits to fit the selected duration. Visit pauses remain randomized between 0.8 and 2.0 seconds when the remaining time allows. As the deadline approaches, the app prioritizes the final route to the winners. The cat is not required to visit every participant.
 
-The duration can be changed before a draw from READY or before the first draw, but not while a draw is active or between auto-started Next Draws. Each draw has its own timer. The duration is shown in setup before the draw starts, but it is never displayed as a countdown, remaining-time value, or progress bar during the draw; the draw engine enforces the budget internally.
+The duration can be changed before a draw from READY or before the first draw, but not while a draw is active or between auto-started Next Draws. Each draw has its own timer. The duration is shown in setup before the draw starts, but it is never displayed as a countdown, remaining-time value, or progress bar during the draw; the draw engine enforces the budget internally. The winner count is a separate pre-draw setting: a draw selects that many unique winners, which are announced simultaneously and recorded individually.
 
-## 8. Demo and actual raffle modes
+## 8. Default and user-entered participants
 
-### Demo Mode
+The application uses one participant list for all raffle activity.
 
-- Loaded with predefined sample names on first launch.
-- Clearly identified in the interface.
-- Uses the same functionality as an actual raffle.
-- Demo results are temporary and isolated.
-
-### Actual Mode
-
-- Prepared after the user clears the demo entries.
-- Names are entered manually by the user.
-- Does not mix with the predefined demo list.
-- Clearing the list resets the current raffle state.
-- Demo names must not automatically return after being cleared in the current session.
+- On first launch, the list is populated with predefined default names.
+- There is no Demo Mode label, banner, or indicator, and no separate demo list.
+- The user can edit, remove, or replace the default names with actual participant names.
+- Default and user-entered names follow the same rules and are treated identically by the raffle.
+- Clearing the list leaves it empty and does not restore the default names; clearing or replacing the list resets raffle progress and winner history and starts a fresh session.
 
 ## 9. UX layout
 
 The interface should have four clear regions:
 
 1. **Header:** Whisker Atlas identity and current mode.
-2. **Winner banner:** dedicated announcement area, inactive until a winner is reached.
+2. **Winner banner:** dedicated announcement area, inactive until winners are reached.
 3. **Playground:** coupons and animated cat.
 4. **Controls:** participant setup, duration selection, Start Draw, Next Draw, and reset actions as appropriate to the current state.
 
@@ -178,21 +171,23 @@ All runtime assets must be bundled with the application or served as part of the
 
 The MVP is successful when:
 
-- A user can run a complete demo raffle immediately after opening the app.
-- A user can replace demo entries with an actual participant list.
+- A user can run a complete raffle immediately after opening the app with the default entries.
+- A user can replace the default entries with an actual participant list.
 - Coupons remain readable and non-overlapping.
 - The cat moves smoothly and visits coupons without confusing pass-over with arrival.
 - The cat keeps a side/three-quarter body and a front-facing face during movement and stops.
 - Modal floating components blur/dim the playground without moving coupons or the cat, while HUD elements stay non-modal.
 - The selected winner is independent of the cat's movement.
-- The winner is announced only after the cat reaches the winner coupon.
+- The winners are announced only after the cat reaches all winner coupons.
 - The user manually advances each draw.
 - In Remove Winner mode, no participant can win twice in one raffle; in Keep Winner mode, repeat wins are allowed and do not affect eligibility or probability.
 - The user can add, edit, and remove individual participants before the first draw, and duplicate names remain separate entries.
 - No countdown, remaining-time value, or time-based progress bar is visible during a draw.
 - Keep Winner mode does not auto-complete when every participant has won; the user can finish the raffle or start/reset a new one.
 - The configured duration includes movement and visit pauses, with a minimum of 15 seconds.
-- In Remove Winner mode, the raffle completes correctly after the final participant wins.
+- The user can configure a winner count before the draw; all winners are announced together and recorded individually.
+- The draw is blocked, with a clear explanation, when the winner count exceeds the eligible participants.
+- In Remove Winner mode, the raffle completes correctly when fewer than the configured number of participants remains.
 - The app runs without a backend, database, account, or runtime external service.
 
 ## 12. Out of scope
