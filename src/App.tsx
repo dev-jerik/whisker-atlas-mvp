@@ -786,8 +786,7 @@ export default function App() {
         </div>
         <div className="stats">
           <span>
-            <span className="stats__label stats__label-long">Selections: </span>
-            <span className="stats__label stats__label-short">Sel: </span>
+            <span className="stats__label">Chosen: </span>
             {session.winnerCount}
           </span>
           <span className="stats__sep" aria-hidden="true">

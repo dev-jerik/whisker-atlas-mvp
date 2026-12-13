@@ -176,10 +176,6 @@ button {
   font-weight: 700;
 }
 
-.stats__label-short {
-  display: none;
-}
-
 /* The winner-handling mode is configured in the setup panel; on narrow
    screens keep the topbar to one line so opening/closing it cannot resize
    the playground. */
@@ -1389,20 +1385,12 @@ button {
   }
 
   .brand h1 {
-    font-size: 16px;
+    font-size: 15px;
   }
 
   .stats {
-    font-size: 11px;
+    font-size: 10px;
     gap: 6px;
-  }
-
-  .stats__label-long {
-    display: none;
-  }
-
-  .stats__label-short {
-    display: inline;
   }
 }
 
