@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { CSSProperties } from "react";
 import { CatArt } from "./components/CatArt";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Overlay } from "./components/Overlay";
@@ -17,7 +18,9 @@ import { DEMO_TEXT, createDemoParticipants } from "./names";
 import { CAT_WIDTH, CAT_HEIGHT, scatterCoupons } from "./layout/couponLayout";
 import { filterTiles, scaleTiles } from "./layout/stableLayout";
 import {
+  MAX_START_PULSE_MS,
   MAX_VISIT_PAUSE_MS,
+  MIN_START_PULSE_MS,
   MIN_VISIT_PAUSE_MS,
   runDraw,
 } from "./raffle/drawController";
@@ -35,6 +38,9 @@ import { lastWinner, visiblePreviousWinnerIds as getVisiblePreviousWinnerIds } f
 import type { LayoutTile, Point, RaffleSession } from "./types";
 
 const INITIAL_DURATION_MS = 30000;
+const START_PULSE_DURATION_MIN = 450;
+const START_PULSE_DURATION_MAX = 750;
+const START_PULSE_DELAY_MAX = 200;
 const CAT_TOP_INSET = 2;
 const LOCKED_STATES = new Set([
   "EXPLORING",
@@ -54,7 +60,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [menuOpen, setMenuOpen] = useState(true);
-  const suppressNextMenuOpen = useRef(false);
+  const [catPulse, setCatPulse] = useState({ duration: 0, delay: 0 });
   const [confirm, setConfirm] = useState<
     | {
         kind: "clear" | "new-raffle" | "finish" | "load-demo";
@@ -146,17 +152,7 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    if (session.state === "SETUP" || session.state === "READY") {
-      if (!(session.state === "READY" && suppressNextMenuOpen.current)) {
-        setMenuOpen(true);
-      }
-      if (session.state === "READY" && suppressNextMenuOpen.current) {
-        setMenuOpen(false);
-        suppressNextMenuOpen.current = false;
-      }
-    } else {
-      setMenuOpen(false);
-    }
+    setMenuOpen(session.state === "SETUP" || session.state === "READY");
   }, [session.state]);
 
   useEffect(() => {
@@ -452,6 +448,74 @@ export default function App() {
     });
   }, [session.winnerHandling, session.currentWinnerId]);
 
+  const beginDraw = useCallback(
+    (
+      eligibleIds: readonly string[],
+      winnerId: string,
+      durationMs: number,
+      action: "START_DRAW" | "NEXT_DRAW_START",
+    ) => {
+      const token = ++drawToken.current;
+      cancelCatMotion();
+      const startedAt = performance.now();
+      const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      const startPulseMs = reduceMotion
+        ? 0
+        : MIN_START_PULSE_MS +
+          Math.random() * (MAX_START_PULSE_MS - MIN_START_PULSE_MS);
+
+      setCatPulse(
+        reduceMotion
+          ? { duration: 0, delay: 0 }
+          : {
+              duration:
+                START_PULSE_DURATION_MIN +
+                Math.random() *
+                  (START_PULSE_DURATION_MAX - START_PULSE_DURATION_MIN),
+              delay: Math.random() * START_PULSE_DELAY_MAX,
+            },
+      );
+
+      dispatch({ type: action, winnerId, durationMs, startedAt });
+
+      void runDraw(eligibleIds, winnerId, durationMs, {
+        start: { ...catPosRef.current },
+        destination: destinationFor,
+        moveTo: moveCat,
+        startPulseMs,
+        onWalking: () =>
+          dispatch({ type: "CAT_STATE", catState: "WALKING" }),
+        onVisitArrived: (id) => {
+          if (token === drawToken.current) {
+            dispatch({ type: "VISIT_ARRIVED", id });
+          }
+        },
+        onVisitDeparted: (id) => {
+          if (token === drawToken.current) {
+            dispatch({ type: "VISIT_DEPARTED", id });
+          }
+        },
+        onWinner: (id) => {
+          if (token === drawToken.current) {
+            dispatch({ type: "WINNER_FOUND", id });
+          }
+        },
+        isCancelled: () => token !== drawToken.current,
+        randomPause: () =>
+          MIN_VISIT_PAUSE_MS +
+          Math.random() * (MAX_VISIT_PAUSE_MS - MIN_VISIT_PAUSE_MS),
+      }).then((result) => {
+        if (result === "cancelled") return;
+        if (token === drawToken.current) {
+          dispatch({ type: "WAITING_FOR_NEXT" });
+        }
+      });
+    },
+    [cancelCatMotion, destinationFor, moveCat],
+  );
+
   const handleStart = useCallback(() => {
     if (session.state !== "READY") return;
     if (bulkDirty) {
@@ -464,62 +528,59 @@ export default function App() {
     const winner = selectWinner(session.participants, session.eligibleIds);
     if (!winner) return;
 
-    const token = ++drawToken.current;
-    const startedAt = performance.now();
-    dispatch({
-      type: "START_DRAW",
-      winnerId: winner.id,
-      durationMs: session.drawDurationMs,
-      startedAt,
-    });
-
-    void runDraw(session.eligibleIds, winner.id, session.drawDurationMs, {
-      start: { ...catPosRef.current },
-      destination: destinationFor,
-      moveTo: moveCat,
-      onWalking: () =>
-        dispatch({ type: "CAT_STATE", catState: "WALKING" }),
-      onVisitArrived: (id) => {
-        if (token === drawToken.current) {
-          dispatch({ type: "VISIT_ARRIVED", id });
-        }
-      },
-      onVisitDeparted: (id) => {
-        if (token === drawToken.current) {
-          dispatch({ type: "VISIT_DEPARTED", id });
-        }
-      },
-      onWinner: (id) => {
-        if (token === drawToken.current) {
-          dispatch({ type: "WINNER_FOUND", id });
-        }
-      },
-      isCancelled: () => token !== drawToken.current,
-      randomPause: () =>
-        MIN_VISIT_PAUSE_MS +
-        Math.random() * (MAX_VISIT_PAUSE_MS - MIN_VISIT_PAUSE_MS),
-    }).then((result) => {
-      if (result === "cancelled") return;
-      if (token === drawToken.current) {
-        dispatch({ type: "WAITING_FOR_NEXT" });
-      }
-    });
+    beginDraw(
+      session.eligibleIds,
+      winner.id,
+      session.drawDurationMs,
+      "START_DRAW",
+    );
   }, [
+    beginDraw,
     bulkDirty,
     session.drawDurationMs,
     session.eligibleIds,
     session.participants,
     session.state,
-    destinationFor,
-    moveCat,
   ]);
 
   const handleNextDraw = useCallback(() => {
-    drawToken.current += 1;
-    cancelCatMotion();
-    suppressNextMenuOpen.current = true;
-    dispatch({ type: "NEXT_DRAW" });
-  }, [cancelCatMotion]);
+    const nextEligible =
+      session.winnerHandling === "remove"
+        ? session.eligibleIds.filter(
+            (id) => id !== session.currentWinnerId,
+          )
+        : session.eligibleIds;
+
+    if (nextEligible.length === 0) {
+      drawToken.current += 1;
+      cancelCatMotion();
+      dispatch({ type: "NEXT_DRAW" });
+      return;
+    }
+
+    const winner = selectWinner(session.participants, nextEligible);
+    if (!winner) {
+      drawToken.current += 1;
+      cancelCatMotion();
+      dispatch({ type: "NEXT_DRAW" });
+      return;
+    }
+
+    beginDraw(
+      nextEligible,
+      winner.id,
+      session.drawDurationMs,
+      "NEXT_DRAW_START",
+    );
+  }, [
+    beginDraw,
+    cancelCatMotion,
+    session.currentWinnerId,
+    session.drawDurationMs,
+    session.eligibleIds,
+    session.participants,
+    session.winnerHandling,
+  ]);
 
   const cancelConfirm = useCallback(() => setConfirm(null), []);
 
@@ -573,7 +634,7 @@ export default function App() {
     session.catState === "WALKING" ? "is-walking" : "",
     session.catState === "THINKING" ? "is-thinking" : "",
     session.catState === "WINNER_IDLE" ? "is-winner-idle" : "",
-    session.catState === "SELECT_DESTINATION" ? "is-selecting" : "",
+    session.catState === "PULSING" ? "is-pulsing" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -668,7 +729,17 @@ export default function App() {
             })}
 
             {tiles.length > 0 && (
-              <div ref={catRef} className={catClassName} aria-hidden="true">
+              <div
+                ref={catRef}
+                className={catClassName}
+                style={
+                  {
+                    "--cat-pulse-duration": `${catPulse.duration}ms`,
+                    "--cat-pulse-delay": `${catPulse.delay}ms`,
+                  } as CSSProperties
+                }
+                aria-hidden="true"
+              >
                 <CatArt />
               </div>
             )}

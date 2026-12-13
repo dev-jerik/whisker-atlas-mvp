@@ -24,7 +24,7 @@ export type RaffleState =
 
 export type CatState =
   | "IDLE"
-  | "SELECT_DESTINATION"
+  | "PULSING"
   | "WALKING"
   | "THINKING"
   | "WINNER_IDLE";

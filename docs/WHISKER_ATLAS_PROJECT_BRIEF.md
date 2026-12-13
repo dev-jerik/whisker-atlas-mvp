@@ -2,8 +2,8 @@
 
 **Document status:** Finalized MVP brief  
 **Product:** Whisker Atlas  
-**Version:** 1.1  
-**Date:** 2026-12-12
+**Version:** 1.2
+**Date:** 2026-12-13
 
 ---
 
@@ -39,13 +39,13 @@ The MVP is designed for one person operating the raffle on one device.
 3. The user can try a complete demo raffle.
 4. The user clears the demo entries and enters actual participant names, one per line.
 5. Each name appears as a coupon in the playground. Coupons show names only.
-6. The user chooses the duration for the next draw. The shortest available option is 15 seconds.
+6. The user configures the draw duration before starting. The shortest available option is 15 seconds.
 7. The user starts the draw.
 8. The app selects a winner randomly from eligible participants before the cat begins exploring.
 9. The cat walks between coupon destinations, sometimes revisiting them. A coupon pulses only while the cat is sitting on it.
 10. The cat reaches the predetermined winner and remains on that coupon.
 11. A separate winner banner announces the name.
-12. The user selects **Next Draw**. The app applies the global winner-handling mode: Remove Winner removes that winner from the eligible pool and playground; Keep Winner keeps the coupon and eligibility. The next draw does not start automatically.
+12. The user selects **Next Draw**. The app applies the global winner-handling mode: Remove Winner removes that winner from the eligible pool and playground; Keep Winner keeps the coupon and eligibility. The next draw starts automatically, and the cat pulses at its starting position with a randomized pulse before moving.
 13. In Remove Winner mode the process repeats until every participant has won. In Keep Winner mode it is a second-chance mode: the same participant may win again, and the user continues until choosing **Finish Raffle** or **New Raffle/Reset**.
 14. The app shows the winner history (including draw numbers and repeat wins) and a completion or finish state, and offers a clear way to start a new raffle.
 
@@ -71,7 +71,7 @@ The MVP is designed for one person operating the raffle on one device.
 ### Clear progression
 
 - The winner announcement is separate from the playground.
-- The user controls progression with Next Draw.
+- Next Draw starts the next draw automatically.
 - Previous winners are removed from the eligible pool.
 - The final draw ends with a clear completed state.
 
@@ -98,17 +98,17 @@ The MVP is designed for one person operating the raffle on one device.
 | Navigation | Smooth horizontal, vertical, and diagonal movement. |
 | Visits | Random 0.8–2.0 second pause on each destination; revisits allowed. |
 | Winner | Randomly selected before exploration, independently of cat movement. |
-| Draw duration | User-configurable per draw; minimum 15 seconds; includes travel and pauses; no visible countdown or time progress bar. |
+| Draw duration | User-configurable before a draw; minimum 15 seconds; Next Draw auto-starts with the current duration; includes travel and pauses; no visible countdown or time progress bar. |
 | Winner-handling mode | Global per raffle session: Remove Winner or Keep Winner (second-chance repeats); selected once and locked after the first draw. |
 | Participant management | Add, edit, and remove individual names before the first draw; duplicates stay separate; bulk replacement only before the first draw. |
 | Announcement | Dedicated winner banner outside the playground, with winner history (draw numbers and repeat wins). |
-| Progression | Manual Next Draw; Finish Raffle in Keep Winner mode; New Raffle/Reset. |
+| Progression | Next Draw auto-starts the next draw; Finish Raffle in Keep Winner mode; New Raffle/Reset. |
 | Raffle completion | Remove Winner completes when no eligible participants remain; Keep Winner does not auto-complete and offers Finish Raffle. |
 | Reset | Clear entries and reset winners, visits, timers, and progress. |
 
 ## 7. Draw duration behavior
 
-The user selects a duration before each draw. Recommended presets are:
+The user selects a duration before a draw. Recommended presets are:
 
 - 15 seconds — Quick
 - 30 seconds — Balanced
@@ -121,7 +121,7 @@ The duration is the total time budget from the start of exploration until the ca
 
 The cat should adjust movement speed and the number of intermediate visits to fit the selected duration. Visit pauses remain randomized between 0.8 and 2.0 seconds when the remaining time allows. As the deadline approaches, the app prioritizes the final route to the winner. The cat is not required to visit every participant.
 
-The duration can be changed before a subsequent draw, but not while a draw is active. Each draw has its own timer. The duration is shown in setup before the draw starts, but it is never displayed as a countdown, remaining-time value, or progress bar during the draw; the draw engine enforces the budget internally.
+The duration can be changed before a draw from READY or before the first draw, but not while a draw is active or between auto-started Next Draws. Each draw has its own timer. The duration is shown in setup before the draw starts, but it is never displayed as a countdown, remaining-time value, or progress bar during the draw; the draw engine enforces the budget internally.
 
 ## 8. Demo and actual raffle modes
 

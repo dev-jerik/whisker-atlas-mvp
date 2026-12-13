@@ -7,6 +7,8 @@ export const MAX_MOVE_MS = 5000;
 export const BASE_SPEED = 260;
 export const MAX_SPEED = 1800;
 export const FINAL_TOLERANCE_MS = 350;
+export const MIN_START_PULSE_MS = 350;
+export const MAX_START_PULSE_MS = 900;
 
 export const DRAW_PRESETS: readonly { ms: number; label: string }[] = [
   { ms: 15000, label: "Quick · 15s" },
@@ -28,6 +30,7 @@ export interface DrawDeps {
   onVisitDeparted(id: string): void;
   onWinner(id: string): void;
   isCancelled(): boolean;
+  startPulseMs?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
@@ -84,6 +87,11 @@ export async function runDraw(
   let current = deps.start;
   let currentId: string | null = null;
   let speed = BASE_SPEED;
+
+  if (deps.startPulseMs && deps.startPulseMs > 0) {
+    await sleep(deps.startPulseMs);
+    if (deps.isCancelled()) return "cancelled";
+  }
 
   const goWinner = async (): Promise<DrawResult> => {
     if (deps.isCancelled()) return "cancelled";

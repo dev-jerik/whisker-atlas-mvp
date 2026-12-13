@@ -226,7 +226,7 @@ test("reducer: START_DRAW requires an eligible winner and locks the list", () =>
   assert.equal(started.currentWinnerId, "p1");
   assert.equal(started.drawDeadline, 20000);
   assert.deepEqual(started.visitedIds, []);
-  assert.equal(started.catState, "SELECT_DESTINATION");
+  assert.equal(started.catState, "PULSING");
 
   const listEdit = raffleReducer(started, {
     type: "SET_LIST",
@@ -338,6 +338,87 @@ test("reducer: winner is recorded, final winner completes, and Next Draw advance
     newRaffle.participants.map((entry) => entry.name),
     ["Alice", "Bob", "Carol"],
   );
+});
+
+test("reducer: NEXT_DRAW_START applies mode and enters exploring with a pulse", () => {
+  const base = createSession("demo", three, 30000);
+  const started = raffleReducer(base, {
+    type: "START_DRAW",
+    winnerId: "p0",
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
+  const waiting = raffleReducer(found, { type: "WAITING_FOR_NEXT" });
+
+  const next = raffleReducer(waiting, {
+    type: "NEXT_DRAW_START",
+    winnerId: "p1",
+    durationMs: 15000,
+    startedAt: 20000,
+  });
+  assert.equal(next.state, "EXPLORING");
+  assert.equal(next.currentWinnerId, "p1");
+  assert.equal(next.catState, "PULSING");
+  assert.deepEqual(next.visitedIds, []);
+  assert.equal(next.currentDestinationId, null);
+  assert.deepEqual(next.eligibleIds, ["p1", "p2"]);
+  assert.equal(next.drawNumber, 2);
+  assert.equal(next.drawId, 2);
+  assert.equal(next.drawDurationMs, 15000);
+  assert.equal(next.drawStartedAt, 20000);
+  assert.equal(next.drawDeadline, 35000);
+  assert.equal(next.finishedByUser, false);
+  assert.equal(next.winnerHistory.length, 1);
+
+  const keepBase = createSession("demo", three, 30000, "keep");
+  const keepStarted = raffleReducer(keepBase, {
+    type: "START_DRAW",
+    winnerId: "p0",
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  const keepFound = raffleReducer(keepStarted, {
+    type: "WINNER_FOUND",
+    id: "p0",
+  });
+  const keepWaiting = raffleReducer(keepFound, {
+    type: "WAITING_FOR_NEXT",
+  });
+  const keepNext = raffleReducer(keepWaiting, {
+    type: "NEXT_DRAW_START",
+    winnerId: "p0",
+    durationMs: 15000,
+    startedAt: 20000,
+  });
+  assert.equal(keepNext.state, "EXPLORING");
+  assert.equal(keepNext.currentWinnerId, "p0");
+  assert.deepEqual(keepNext.eligibleIds, ["p0", "p1", "p2"]);
+  assert.equal(keepNext.drawNumber, 2);
+
+  const invalid = raffleReducer(waiting, {
+    type: "NEXT_DRAW_START",
+    winnerId: "missing",
+    durationMs: 15000,
+    startedAt: 30000,
+  });
+  assert.equal(invalid, waiting);
+
+  const tooShort = raffleReducer(waiting, {
+    type: "NEXT_DRAW_START",
+    winnerId: "p1",
+    durationMs: MIN_DRAW_MS - 1,
+    startedAt: 30000,
+  });
+  assert.equal(tooShort, waiting);
+
+  const wrongState = raffleReducer(base, {
+    type: "NEXT_DRAW_START",
+    winnerId: "p1",
+    durationMs: 15000,
+    startedAt: 30000,
+  });
+  assert.equal(wrongState, base);
 });
 
 test("reducer: wrong winner id and premature next draw are ignored", () => {
@@ -676,6 +757,40 @@ test("draw engine: winner is fixed, optional visits happen, and the budget holds
     clock <= 15000 + FINAL_TOLERANCE_MS + 1,
     `draw exceeded budget: ${clock}ms`,
   );
+});
+
+test("draw engine: start pulse delays the first move", async () => {
+  const ids = ["p0", "p1"];
+  const destinations = { p0: { x: 0, y: 0 }, p1: { x: 500, y: 0 } };
+  let clock = 0;
+  const moves = [];
+  const sleeps = [];
+  const deps = {
+    start: { x: 0, y: 0 },
+    destination: (id) => destinations[id] ?? null,
+    moveTo: async (destination, durationMs) => {
+      moves.push({ destination, durationMs, at: clock });
+      clock += durationMs;
+    },
+    onWalking: () => {},
+    onVisitArrived: () => {},
+    onVisitDeparted: () => {},
+    onWinner: () => {},
+    isCancelled: () => false,
+    startPulseMs: 250,
+    now: () => clock,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      clock += ms;
+    },
+    randomPause: () => 1000,
+    random: () => 0.5,
+  };
+
+  const result = await runDraw(ids, "p1", 15000, deps);
+  assert.equal(result, "winner");
+  assert.equal(sleeps[0], 250);
+  assert.equal(moves[0].at, 250);
 });
 
 test("draw engine: a single participant still fills the full duration", async () => {
