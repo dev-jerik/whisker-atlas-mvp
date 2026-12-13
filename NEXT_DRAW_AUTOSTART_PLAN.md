@@ -1,7 +1,7 @@
 # Next Draw Auto-Start and Starting Pulse — Implementation Plan
 
 **Date:** 2026-12-13  
-**Status:** Implemented; local verification complete, live verification pending
+**Status:** Implemented and verified (local + live)
 
 ## Source
 
@@ -42,4 +42,4 @@ User request: update the requirements so that clicking **Next Draw** automatical
 - Mobile 390×844: same auto-start/pulse behavior, coupons 12 -> 11, no horizontal overflow, second winner announced, no console errors.
 - Reduced motion: start pulse/delay are skipped (`--cat-pulse-duration: 0ms`, animation duration `1e-06s`), the cat is already walking/thinking immediately, Next Draw auto-starts, and no console errors.
 - Duration limitation: Next Draw uses the current duration; per-draw selection between auto-started draws is intentionally superseded (documented in ANN-016/TIME-011/FR-086 and the brief).
-- Live GitHub Pages: repeat the key flow after deploy.
+- Live GitHub Pages: final build confirmed the same flow — Start draw pulses (0.568s/0.070s) then walks; Next Draw enters EXPLORING immediately with 11 coupons and the cat still at the previous winner position pulsing (0.728s/0.154s), then walks; second winner announced; no console errors.
