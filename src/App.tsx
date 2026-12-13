@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import type { CSSProperties } from "react";
+import { BrandCat } from "./components/BrandCat";
 import { CatArt } from "./components/CatArt";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Overlay } from "./components/Overlay";
@@ -784,17 +785,18 @@ export default function App() {
           )}
           <div className="brand">
             <span className="brand__mark" aria-hidden="true">
-              🐱
+              <BrandCat />
             </span>
             <div className="brand__text">
               <h1>Whisker Atlas</h1>
-              <span className="pill pill--count">
-                {session.winnerCount} selection{session.winnerCount === 1 ? "" : "s"} per draw
-              </span>
             </div>
           </div>
         </div>
         <div className="stats">
+          <span>{session.winnerCount} per draw</span>
+          <span className="stats__sep" aria-hidden="true">
+            ·
+          </span>
           <span>
             {session.winnerHandling === "keep"
               ? session.participants.length

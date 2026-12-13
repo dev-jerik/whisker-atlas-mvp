@@ -130,8 +130,18 @@ button {
 }
 
 .brand__mark {
-  font-size: 32px;
-  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+}
+
+.brand__mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .brand__text {
@@ -1330,7 +1340,8 @@ button {
   }
 
   .brand__mark {
-    font-size: 26px;
+    width: 26px;
+    height: 26px;
   }
 
   .brand h1 {
@@ -1343,6 +1354,18 @@ button {
 
   .banner.is-visible {
     max-height: min(70vh, 360px);
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .stats {
+    width: 100%;
+    justify-content: flex-end;
   }
 }
 
