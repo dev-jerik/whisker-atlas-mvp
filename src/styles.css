@@ -1359,13 +1359,62 @@ button {
 
 @media (max-width: 640px) {
   .topbar {
-    flex-wrap: wrap;
-    row-gap: 8px;
+    gap: 12px;
+    padding: 10px 14px;
+  }
+
+  .stats__perdraw {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand__mark {
+    width: 22px;
+    height: 22px;
+  }
+
+  .brand h1 {
+    font-size: 16px;
   }
 
   .stats {
-    width: 100%;
-    justify-content: flex-end;
+    font-size: 11px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .brand {
+    gap: 6px;
+  }
+
+  .brand__mark {
+    width: 20px;
+    height: 20px;
+  }
+
+  .brand h1 {
+    font-size: 15px;
+  }
+
+  .stats {
+    font-size: 10px;
+    gap: 4px;
   }
 }
 

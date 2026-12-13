@@ -793,7 +793,9 @@ export default function App() {
           </div>
         </div>
         <div className="stats">
-          <span>{session.winnerCount} per draw</span>
+          <span>
+            {session.winnerCount} <span className="stats__perdraw">per draw</span>
+          </span>
           <span className="stats__sep" aria-hidden="true">
             ·
           </span>
