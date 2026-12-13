@@ -171,6 +171,15 @@ button {
   opacity: 0.4;
 }
 
+.stats__label {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.stats__label-short {
+  display: none;
+}
+
 /* The winner-handling mode is configured in the setup panel; on narrow
    screens keep the topbar to one line so opening/closing it cannot resize
    the playground. */
@@ -1362,10 +1371,6 @@ button {
     gap: 12px;
     padding: 10px 14px;
   }
-
-  .stats__perdraw {
-    display: none;
-  }
 }
 
 @media (max-width: 480px) {
@@ -1391,6 +1396,14 @@ button {
     font-size: 11px;
     gap: 6px;
   }
+
+  .stats__label-long {
+    display: none;
+  }
+
+  .stats__label-short {
+    display: inline;
+  }
 }
 
 @media (max-width: 360px) {
@@ -1415,6 +1428,34 @@ button {
   .stats {
     font-size: 10px;
     gap: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  .topbar {
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .brand {
+    gap: 4px;
+  }
+
+  .menu-toggle {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px;
+  }
+
+  .brand__mark {
+    width: 18px;
+    height: 18px;
+  }
+
+  .stats {
+    font-size: 9px;
+    gap: 3px;
   }
 }
 
