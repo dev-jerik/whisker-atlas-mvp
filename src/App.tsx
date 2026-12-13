@@ -54,6 +54,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [menuOpen, setMenuOpen] = useState(true);
+  const suppressNextMenuOpen = useRef(false);
   const [confirm, setConfirm] = useState<
     | {
         kind: "clear" | "new-raffle" | "finish" | "load-demo";
@@ -145,7 +146,17 @@ export default function App() {
   ]);
 
   useEffect(() => {
-    setMenuOpen(session.state === "SETUP" || session.state === "READY");
+    if (session.state === "SETUP" || session.state === "READY") {
+      if (!(session.state === "READY" && suppressNextMenuOpen.current)) {
+        setMenuOpen(true);
+      }
+      if (session.state === "READY" && suppressNextMenuOpen.current) {
+        setMenuOpen(false);
+        suppressNextMenuOpen.current = false;
+      }
+    } else {
+      setMenuOpen(false);
+    }
   }, [session.state]);
 
   useEffect(() => {
@@ -506,6 +517,7 @@ export default function App() {
   const handleNextDraw = useCallback(() => {
     drawToken.current += 1;
     cancelCatMotion();
+    suppressNextMenuOpen.current = true;
     dispatch({ type: "NEXT_DRAW" });
   }, [cancelCatMotion]);
 
