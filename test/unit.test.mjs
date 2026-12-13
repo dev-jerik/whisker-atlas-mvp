@@ -11,13 +11,15 @@ import {
   secureRandomIndex,
   selectWinner,
   selectWinnerIndex,
+  selectWinners,
 } from "../src/raffle/winnerSelection.ts";
 import {
-  MIN_DRAW_MS,
+  canChangeWinnerCount,
   canChangeWinnerHandling,
   canManageParticipants,
   createSession,
   raffleReducer,
+  MIN_DRAW_MS,
 } from "../src/raffle/raffleReducer.ts";
 import {
   appendWinnerRecord,
@@ -46,6 +48,7 @@ const people = (names) =>
   names.map((name, index) => ({ id: `p${index}`, name }));
 
 const three = people(["Alice", "Bob", "Carol"]);
+const five = people(["A", "B", "C", "D", "E"]);
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -149,6 +152,48 @@ test("winner selection: deterministic indices and eligible-only lookup", () => {
   assert.equal(selectWinner(three, [], () => 0), null);
 });
 
+test("selectWinners: unique picks without replacement and respects eligibility", () => {
+  const picked = selectWinners(
+    five,
+    ["p0", "p1", "p2", "p3", "p4"],
+    3,
+    () => 0,
+  );
+  assert.equal(picked.length, 3);
+  assert.deepEqual(
+    picked.map((winner) => winner.id),
+    ["p0", "p1", "p2"],
+  );
+
+  const shuffledOrder = selectWinners(
+    five,
+    ["p0", "p1", "p2", "p3", "p4"],
+    3,
+    (count) => count - 1,
+  );
+  assert.equal(shuffledOrder.length, 3);
+  assert.equal(new Set(shuffledOrder.map((winner) => winner.id)).size, 3);
+
+  const limited = selectWinners(three, ["p0", "p1"], 5, (count) => count - 1);
+  assert.equal(limited.length, 2);
+  assert.equal(new Set(limited.map((winner) => winner.id)).size, 2);
+
+  for (let seed = 1; seed <= 25; seed += 1) {
+    const random = mulberry32(seed);
+    const draw = selectWinners(
+      five,
+      ["p0", "p1", "p2", "p3", "p4"],
+      3,
+      (count) => Math.floor(random() * count),
+    );
+    assert.equal(draw.length, 3);
+    assert.equal(new Set(draw.map((winner) => winner.id)).size, 3);
+    for (const winner of draw) {
+      assert.ok(["p0", "p1", "p2", "p3", "p4"].includes(winner.id));
+    }
+  }
+});
+
 test("randomIndex: clamps and handles empty pools", () => {
   assert.equal(randomIndex(0, () => 0.5), -1);
   assert.equal(randomIndex(5, () => 0), 0);
@@ -166,28 +211,29 @@ test("secureRandomIndex: total for edge counts and in range otherwise", () => {
 });
 
 test("reducer: createSession and SET_LIST reset the round", () => {
-  const session = createSession("demo", three, 30000);
+  const session = createSession(three, 30000);
   assert.equal(session.state, "READY");
-  assert.equal(session.mode, "demo");
+  assert.equal(session.winnerCount, 1);
   assert.deepEqual(session.eligibleIds, ["p0", "p1", "p2"]);
   assert.deepEqual(session.winnerHistory, []);
   assert.equal(session.winnerHandling, "remove");
   assert.equal(session.drawNumber, 0);
   assert.equal(session.drawDurationMs, 30000);
+  assert.deepEqual(session.currentWinnerIds, []);
 
   const replaced = raffleReducer(session, {
     type: "SET_LIST",
     participants: people(["Dana", "Eli"]),
-    mode: "actual",
+    winnerHandling: "keep",
   });
   assert.equal(replaced.state, "READY");
-  assert.equal(replaced.mode, "actual");
+  assert.equal(replaced.winnerHandling, "keep");
   assert.deepEqual(replaced.eligibleIds, ["p0", "p1"]);
   assert.equal(replaced.drawId, session.drawId + 1);
 });
 
 test("reducer: SET_DURATION enforces the 15s minimum and locks mid-draw", () => {
-  const session = createSession("demo", three, 30000);
+  const session = createSession(three, 30000);
   assert.equal(raffleReducer(session, { type: "SET_DURATION", durationMs: 10000 }), session);
   assert.equal(
     raffleReducer(session, { type: "SET_DURATION", durationMs: MIN_DRAW_MS }).drawDurationMs,
@@ -196,7 +242,7 @@ test("reducer: SET_DURATION enforces the 15s minimum and locks mid-draw", () => 
 
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 1000,
   });
@@ -206,24 +252,32 @@ test("reducer: SET_DURATION enforces the 15s minimum and locks mid-draw", () => 
   );
 });
 
-test("reducer: START_DRAW requires an eligible winner and locks the list", () => {
-  const session = createSession("actual", three, 30000);
+test("reducer: START_DRAW requires the configured winner count and locks the list", () => {
+  const session = createSession(three, 30000);
   const invalid = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "missing",
+    winnerIds: ["missing"],
     durationMs: 15000,
     startedAt: 0,
   });
   assert.equal(invalid, session);
 
+  const wrongCount = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerIds: ["p0", "p1"],
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  assert.equal(wrongCount, session);
+
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p1",
+    winnerIds: ["p1"],
     durationMs: 15000,
     startedAt: 5000,
   });
   assert.equal(started.state, "EXPLORING");
-  assert.equal(started.currentWinnerId, "p1");
+  assert.deepEqual(started.currentWinnerIds, ["p1"]);
   assert.equal(started.drawDeadline, 20000);
   assert.deepEqual(started.visitedIds, []);
   assert.equal(started.catState, "PULSING");
@@ -231,16 +285,16 @@ test("reducer: START_DRAW requires an eligible winner and locks the list", () =>
   const listEdit = raffleReducer(started, {
     type: "SET_LIST",
     participants: people(["Zoe"]),
-    mode: "actual",
+    winnerHandling: "keep",
   });
   assert.equal(listEdit, started);
 });
 
 test("reducer: visits record arrivals/departures and ignore out-of-turn events", () => {
-  const session = createSession("demo", three, 30000);
+  const session = createSession(three, 30000);
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
@@ -265,15 +319,15 @@ test("reducer: visits record arrivals/departures and ignore out-of-turn events",
   assert.notEqual(late, started);
 });
 
-test("reducer: winner is recorded, final winner completes, and Next Draw advances", () => {
-  const session = createSession("demo", three, 30000);
+test("reducer: one winner is recorded, final winner completes, and Next Draw advances", () => {
+  const session = createSession(three, 30000);
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
-  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
+  const found = raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p0"] });
   assert.equal(found.state, "WINNER_FOUND");
   assert.equal(found.catState, "WINNER_IDLE");
   assert.equal(found.currentDestinationId, "p0");
@@ -296,16 +350,16 @@ test("reducer: winner is recorded, final winner completes, and Next Draw advance
     next.winnerHistory.map((entry) => entry.participantId),
     ["p0"],
   );
-  assert.equal(next.currentWinnerId, null);
+  assert.deepEqual(next.currentWinnerIds, []);
   assert.deepEqual(next.visitedIds, []);
 
   const started2 = raffleReducer(next, {
     type: "START_DRAW",
-    winnerId: "p1",
+    winnerIds: ["p1"],
     durationMs: 15000,
     startedAt: 10000,
   });
-  const found2 = raffleReducer(started2, { type: "WINNER_FOUND", id: "p1" });
+  const found2 = raffleReducer(started2, { type: "WINNER_FOUND", winnerIds: ["p1"] });
   const next2 = raffleReducer(found2, { type: "NEXT_DRAW" });
   assert.equal(next2.state, "READY");
   assert.deepEqual(next2.eligibleIds, ["p2"]);
@@ -313,11 +367,11 @@ test("reducer: winner is recorded, final winner completes, and Next Draw advance
 
   const started3 = raffleReducer(next2, {
     type: "START_DRAW",
-    winnerId: "p2",
+    winnerIds: ["p2"],
     durationMs: 15000,
     startedAt: 20000,
   });
-  const found3 = raffleReducer(started3, { type: "WINNER_FOUND", id: "p2" });
+  const found3 = raffleReducer(started3, { type: "WINNER_FOUND", winnerIds: ["p2"] });
   assert.equal(found3.state, "COMPLETED");
   assert.deepEqual(
     found3.winnerHistory.map((entry) => entry.participantId),
@@ -334,31 +388,178 @@ test("reducer: winner is recorded, final winner completes, and Next Draw advance
   assert.deepEqual(newRaffle.eligibleIds, ["p0", "p1", "p2"]);
   assert.deepEqual(newRaffle.winnerHistory, []);
   assert.equal(newRaffle.winnerHandling, "remove");
+  assert.equal(newRaffle.winnerCount, 1);
   assert.deepEqual(
     newRaffle.participants.map((entry) => entry.name),
     ["Alice", "Bob", "Carol"],
   );
 });
 
-test("reducer: NEXT_DRAW_START applies mode and enters exploring with a pulse", () => {
-  const base = createSession("demo", three, 30000);
-  const started = raffleReducer(base, {
+test("reducer: multi-winner draw records each winner and completes when too few remain", () => {
+  const session = createSession(five, 30000, "remove", 3);
+  assert.equal(session.winnerCount, 3);
+
+  const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0", "p1", "p2"],
     durationMs: 15000,
     startedAt: 0,
   });
-  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
-  const waiting = raffleReducer(found, { type: "WAITING_FOR_NEXT" });
+  assert.equal(started.state, "EXPLORING");
+  assert.deepEqual(started.currentWinnerIds, ["p0", "p1", "p2"]);
+  assert.equal(started.drawNumber, 1);
 
+  const found = raffleReducer(started, {
+    type: "WINNER_FOUND",
+    winnerIds: ["p0", "p1", "p2"],
+  });
+  assert.equal(found.state, "COMPLETED");
+  assert.deepEqual(found.eligibleIds, ["p3", "p4"]);
+  assert.equal(found.winnerHistory.length, 3);
+  assert.deepEqual(
+    found.winnerHistory.map((entry) => entry.drawNumber),
+    [1, 1, 1],
+  );
+  assert.deepEqual(
+    found.winnerHistory.map((entry) => entry.participantId),
+    ["p0", "p1", "p2"],
+  );
+
+  assert.equal(raffleReducer(found, { type: "NEXT_DRAW" }), found);
+});
+
+test("reducer: multi-winner remove keeps drawing while enough remain", () => {
+  const six = people(["F0", "F1", "F2", "F3", "F4", "F5"]);
+  const session = createSession(six, 30000, "remove", 3);
+
+  const firstStart = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerIds: ["p0", "p1", "p2"],
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  const firstFound = raffleReducer(firstStart, {
+    type: "WINNER_FOUND",
+    winnerIds: ["p0", "p1", "p2"],
+  });
+  assert.equal(firstFound.state, "WINNER_FOUND");
+  assert.deepEqual(firstFound.eligibleIds, ["p3", "p4", "p5"]);
+
+  const waiting = raffleReducer(firstFound, { type: "WAITING_FOR_NEXT" });
+  assert.equal(waiting.state, "WAITING_FOR_NEXT_DRAW");
+  const next = raffleReducer(waiting, { type: "NEXT_DRAW" });
+  assert.equal(next.state, "READY");
+  assert.deepEqual(next.eligibleIds, ["p3", "p4", "p5"]);
+
+  const secondStart = raffleReducer(next, {
+    type: "START_DRAW",
+    winnerIds: ["p3", "p4", "p5"],
+    durationMs: 15000,
+    startedAt: 20000,
+  });
+  const secondFound = raffleReducer(secondStart, {
+    type: "WINNER_FOUND",
+    winnerIds: ["p3", "p4", "p5"],
+  });
+  assert.equal(secondFound.state, "COMPLETED");
+  assert.equal(secondFound.winnerHistory.length, 6);
+  assert.deepEqual(
+    secondFound.winnerHistory.map((entry) => entry.drawNumber),
+    [1, 1, 1, 2, 2, 2],
+  );
+});
+
+test("reducer: multi-winner Keep Winner keeps the full pool and records repeats", () => {
+  const session = createSession(five, 30000, "keep", 3);
+  const started = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerIds: ["p0", "p1", "p2"],
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  const found = raffleReducer(started, {
+    type: "WINNER_FOUND",
+    winnerIds: ["p0", "p1", "p2"],
+  });
+  assert.equal(found.state, "WINNER_FOUND");
+  assert.deepEqual(found.eligibleIds, ["p0", "p1", "p2", "p3", "p4"]);
+  assert.equal(found.winnerHistory.length, 3);
+
+  const waiting = raffleReducer(found, { type: "WAITING_FOR_NEXT" });
   const next = raffleReducer(waiting, {
     type: "NEXT_DRAW_START",
-    winnerId: "p1",
+    winnerIds: ["p3", "p4", "p0"],
     durationMs: 15000,
     startedAt: 20000,
   });
   assert.equal(next.state, "EXPLORING");
-  assert.equal(next.currentWinnerId, "p1");
+  assert.deepEqual(next.currentWinnerIds, ["p3", "p4", "p0"]);
+  assert.deepEqual(next.eligibleIds, ["p0", "p1", "p2", "p3", "p4"]);
+  assert.equal(next.drawNumber, 2);
+  assert.equal(next.winnerHistory.length, 3);
+
+  const found2 = raffleReducer(next, {
+    type: "WINNER_FOUND",
+    winnerIds: ["p3", "p4", "p0"],
+  });
+  assert.equal(found2.winnerHistory.length, 6);
+  assert.deepEqual(
+    found2.winnerHistory.map((entry) => entry.drawNumber),
+    [1, 1, 1, 2, 2, 2],
+  );
+  assert.deepEqual(found2.eligibleIds, ["p0", "p1", "p2", "p3", "p4"]);
+});
+
+test("reducer: winner count is clamped and locked once a draw starts", () => {
+  const session = createSession(three, 30000, "remove", 2);
+  assert.equal(session.winnerCount, 2);
+  assert.equal(raffleReducer(session, { type: "SET_WINNER_COUNT", winnerCount: 0 }), session);
+  assert.equal(
+    raffleReducer(session, { type: "SET_WINNER_COUNT", winnerCount: 99 }).winnerCount,
+    3,
+  );
+
+  const badStart = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerIds: ["p0"],
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  assert.equal(badStart, session);
+
+  const started = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerIds: ["p0", "p1"],
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  assert.equal(started.winnerCount, 2);
+  assert.equal(
+    raffleReducer(started, { type: "SET_WINNER_COUNT", winnerCount: 3 }),
+    started,
+  );
+  assert.equal(canChangeWinnerCount(started), false);
+});
+
+test("reducer: NEXT_DRAW_START applies mode and enters exploring with a pulse", () => {
+  const base = createSession(three, 30000);
+  const started = raffleReducer(base, {
+    type: "START_DRAW",
+    winnerIds: ["p0"],
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  const found = raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p0"] });
+  const waiting = raffleReducer(found, { type: "WAITING_FOR_NEXT" });
+
+  const next = raffleReducer(waiting, {
+    type: "NEXT_DRAW_START",
+    winnerIds: ["p1"],
+    durationMs: 15000,
+    startedAt: 20000,
+  });
+  assert.equal(next.state, "EXPLORING");
+  assert.deepEqual(next.currentWinnerIds, ["p1"]);
   assert.equal(next.catState, "PULSING");
   assert.deepEqual(next.visitedIds, []);
   assert.equal(next.currentDestinationId, null);
@@ -371,34 +572,32 @@ test("reducer: NEXT_DRAW_START applies mode and enters exploring with a pulse", 
   assert.equal(next.finishedByUser, false);
   assert.equal(next.winnerHistory.length, 1);
 
-  const keepBase = createSession("demo", three, 30000, "keep");
+  const keepBase = createSession(three, 30000, "keep");
   const keepStarted = raffleReducer(keepBase, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
   const keepFound = raffleReducer(keepStarted, {
     type: "WINNER_FOUND",
-    id: "p0",
+    winnerIds: ["p0"],
   });
-  const keepWaiting = raffleReducer(keepFound, {
-    type: "WAITING_FOR_NEXT",
-  });
+  const keepWaiting = raffleReducer(keepFound, { type: "WAITING_FOR_NEXT" });
   const keepNext = raffleReducer(keepWaiting, {
     type: "NEXT_DRAW_START",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 20000,
   });
   assert.equal(keepNext.state, "EXPLORING");
-  assert.equal(keepNext.currentWinnerId, "p0");
+  assert.deepEqual(keepNext.currentWinnerIds, ["p0"]);
   assert.deepEqual(keepNext.eligibleIds, ["p0", "p1", "p2"]);
   assert.equal(keepNext.drawNumber, 2);
 
   const invalid = raffleReducer(waiting, {
     type: "NEXT_DRAW_START",
-    winnerId: "missing",
+    winnerIds: ["missing"],
     durationMs: 15000,
     startedAt: 30000,
   });
@@ -406,7 +605,7 @@ test("reducer: NEXT_DRAW_START applies mode and enters exploring with a pulse", 
 
   const tooShort = raffleReducer(waiting, {
     type: "NEXT_DRAW_START",
-    winnerId: "p1",
+    winnerIds: ["p1"],
     durationMs: MIN_DRAW_MS - 1,
     startedAt: 30000,
   });
@@ -414,34 +613,34 @@ test("reducer: NEXT_DRAW_START applies mode and enters exploring with a pulse", 
 
   const wrongState = raffleReducer(base, {
     type: "NEXT_DRAW_START",
-    winnerId: "p1",
+    winnerIds: ["p1"],
     durationMs: 15000,
     startedAt: 30000,
   });
   assert.equal(wrongState, base);
 });
 
-test("reducer: wrong winner id and premature next draw are ignored", () => {
-  const session = createSession("demo", three, 30000);
+test("reducer: wrong winner ids and premature next draw are ignored", () => {
+  const session = createSession(three, 30000);
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
   assert.equal(
-    raffleReducer(started, { type: "WINNER_FOUND", id: "p1" }),
+    raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p1"] }),
     started,
   );
   assert.equal(raffleReducer(session, { type: "NEXT_DRAW" }), session);
 });
 
-test("reducer: clear/reset/load-demo/set-list-empty transitions", () => {
-  const session = createSession("demo", three, 30000);
+test("reducer: clear/reset/set-list-empty transitions", () => {
+  const session = createSession(three, 30000);
   const cleared = raffleReducer(session, { type: "CLEAR_ENTRIES" });
   assert.equal(cleared.state, "SETUP");
-  assert.equal(cleared.mode, "actual");
   assert.equal(cleared.winnerHandling, "remove");
+  assert.equal(cleared.winnerCount, 1);
   assert.equal(cleared.drawNumber, 0);
   assert.equal(cleared.participants.length, 0);
   assert.deepEqual(cleared.eligibleIds, []);
@@ -450,33 +649,33 @@ test("reducer: clear/reset/load-demo/set-list-empty transitions", () => {
 
   const reset = raffleReducer(cleared, { type: "RESET" });
   assert.equal(reset.state, "SETUP");
-  assert.equal(reset.mode, "actual");
+  assert.equal(reset.winnerCount, 1);
 
   const emptyList = raffleReducer(cleared, {
     type: "SET_LIST",
     participants: [],
-    mode: "actual",
   });
   assert.equal(emptyList.state, "SETUP");
 
-  const demo = raffleReducer(cleared, {
-    type: "LOAD_DEMO",
+  const replaced = raffleReducer(cleared, {
+    type: "SET_LIST",
     participants: people(["One", "Two"]),
+    winnerHandling: "keep",
   });
-  assert.equal(demo.state, "READY");
-  assert.equal(demo.mode, "demo");
-  assert.deepEqual(demo.eligibleIds, ["p0", "p1"]);
+  assert.equal(replaced.state, "READY");
+  assert.equal(replaced.winnerHandling, "keep");
+  assert.deepEqual(replaced.eligibleIds, ["p0", "p1"]);
 });
 
 test("reducer: Keep Winner keeps eligibility and records repeat wins separately", () => {
-  const session = createSession("demo", three, 30000, "keep");
+  const session = createSession(three, 30000, "keep");
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
-  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
+  const found = raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p0"] });
   assert.equal(found.state, "WINNER_FOUND");
   assert.deepEqual(found.eligibleIds, ["p0", "p1", "p2"]);
   assert.equal(found.winnerHistory.length, 1);
@@ -490,11 +689,11 @@ test("reducer: Keep Winner keeps eligibility and records repeat wins separately"
 
   const started2 = raffleReducer(next, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 10000,
   });
-  const found2 = raffleReducer(started2, { type: "WINNER_FOUND", id: "p0" });
+  const found2 = raffleReducer(started2, { type: "WINNER_FOUND", winnerIds: ["p0"] });
   assert.equal(found2.winnerHistory.length, 2);
   assert.deepEqual(
     found2.winnerHistory.map((entry) => entry.drawNumber),
@@ -518,17 +717,17 @@ test("reducer: Keep Winner keeps eligibility and records repeat wins separately"
 });
 
 test("reducer: Keep Winner does not auto-complete when everyone has won", () => {
-  let session = createSession("demo", three, 30000, "keep");
+  let session = createSession(three, 30000, "keep");
   for (let index = 0; index < three.length; index += 1) {
     const started = raffleReducer(session, {
       type: "START_DRAW",
-      winnerId: `p${index}`,
+      winnerIds: [`p${index}`],
       durationMs: 15000,
       startedAt: index * 10000,
     });
     const found = raffleReducer(started, {
       type: "WINNER_FOUND",
-      id: `p${index}`,
+      winnerIds: [`p${index}`],
     });
     assert.equal(found.state, "WINNER_FOUND");
     session = raffleReducer(found, { type: "WAITING_FOR_NEXT" });
@@ -549,15 +748,18 @@ test("reducer: Keep Winner does not auto-complete when everyone has won", () => 
 });
 
 test("reducer: duplicate winner and next-draw events are ignored", () => {
-  const session = createSession("demo", three, 30000, "keep");
+  const session = createSession(three, 30000, "keep");
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
-  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
-  assert.equal(raffleReducer(found, { type: "WINNER_FOUND", id: "p0" }), found);
+  const found = raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p0"] });
+  assert.equal(
+    raffleReducer(found, { type: "WINNER_FOUND", winnerIds: ["p0"] }),
+    found,
+  );
 
   const waiting = raffleReducer(found, { type: "WAITING_FOR_NEXT" });
   const next = raffleReducer(waiting, { type: "NEXT_DRAW" });
@@ -567,7 +769,7 @@ test("reducer: duplicate winner and next-draw events are ignored", () => {
 });
 
 test("reducer: winner-handling mode changes before the first draw and locks after", () => {
-  const session = createSession("demo", three, 30000, "remove");
+  const session = createSession(three, 30000, "remove");
   assert.equal(canChangeWinnerHandling(session), true);
   const kept = raffleReducer(session, {
     type: "SET_WINNER_HANDLING",
@@ -577,7 +779,7 @@ test("reducer: winner-handling mode changes before the first draw and locks afte
 
   const started = raffleReducer(kept, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
@@ -590,7 +792,7 @@ test("reducer: winner-handling mode changes before the first draw and locks afte
     started,
   );
 
-  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
+  const found = raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p0"] });
   assert.equal(canChangeWinnerHandling(found), false);
   assert.equal(
     raffleReducer(found, {
@@ -602,7 +804,7 @@ test("reducer: winner-handling mode changes before the first draw and locks afte
 });
 
 test("reducer: participant management works before the first draw and locks after", () => {
-  const session = createSession("actual", people(["Alice", "Bob"]), 30000, "keep");
+  const session = createSession(people(["Alice", "Bob"]), 30000, "keep");
   assert.equal(canManageParticipants(session), true);
 
   const added = raffleReducer(session, {
@@ -649,11 +851,11 @@ test("reducer: participant management works before the first draw and locks afte
 
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
-  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
+  const found = raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p0"] });
   const waiting = raffleReducer(found, { type: "WAITING_FOR_NEXT" });
   assert.equal(canManageParticipants(waiting), false);
   assert.equal(
@@ -664,22 +866,21 @@ test("reducer: participant management works before the first draw and locks afte
     raffleReducer(waiting, {
       type: "SET_LIST",
       participants: people(["X"]),
-      mode: "actual",
     }),
     waiting,
   );
 });
 
 test("reducer: Finish Raffle is only available in Keep Winner mode", () => {
-  const session = createSession("demo", three, 30000, "remove");
+  const session = createSession(three, 30000, "remove");
   const started = raffleReducer(session, {
     type: "START_DRAW",
-    winnerId: "p0",
+    winnerIds: ["p0"],
     durationMs: 15000,
     startedAt: 0,
   });
   assert.equal(raffleReducer(started, { type: "FINISH_RAFFLE" }), started);
-  const found = raffleReducer(started, { type: "WINNER_FOUND", id: "p0" });
+  const found = raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p0"] });
   assert.equal(raffleReducer(found, { type: "FINISH_RAFFLE" }), found);
 });
 
@@ -701,61 +902,109 @@ test("winner history helpers: dedupe by draw + participant and track previous wi
   assert.equal(three.length, 3);
 
   const session = {
-    ...createSession("demo", people(["Alice", "Bob"]), 30000, "keep"),
+    ...createSession(people(["Alice", "Bob"]), 30000, "keep"),
     winnerHistory: three,
-    currentWinnerId: null,
+    currentWinnerIds: [],
   };
   assert.equal(visiblePreviousWinnerIds(session).size, 2);
   assert.equal(hasEveryoneWon(session), true);
   assert.equal(
-    visiblePreviousWinnerIds({ ...session, currentWinnerId: "p0" }).has("p0"),
+    visiblePreviousWinnerIds({ ...session, currentWinnerIds: ["p0"] }).has("p0"),
     false,
   );
 });
 
-test("draw engine: winner is fixed, optional visits happen, and the budget holds", async () => {
-  const ids = ["p0", "p1", "p2", "p3", "p4"];
-  const destinations = Object.fromEntries(
-    ids.map((id, index) => [id, { x: 300 + index * 200, y: 200 }]),
-  );
-  const winnerId = "p4";
-
-  let clock = 0;
+function makeDeps(ids, destinations, { clock = 0, onWinners } = {}) {
+  let current = clock;
   const visits = [];
+  const winnerArrivals = [];
   const moves = [];
   let winner = null;
   const deps = {
     start: { x: 0, y: 0 },
     destination: (id) => destinations[id] ?? null,
     moveTo: async (destination, durationMs) => {
-      moves.push({ destination, durationMs, at: clock });
-      clock += durationMs;
+      moves.push({ destination, durationMs, at: current });
+      current += durationMs;
     },
     onWalking: () => {},
     onVisitArrived: (id) => visits.push(id),
     onVisitDeparted: () => {},
-    onWinner: (id) => {
-      winner = id;
+    onWinnerArrived: (id) => {
+      winnerArrivals.push(id);
+    },
+    onWinnerDeparted: () => {},
+    onWinners: (ids) => {
+      winner = ids;
+      onWinners?.(ids);
     },
     isCancelled: () => false,
-    now: () => clock,
+    now: () => current,
     sleep: async (ms) => {
-      clock += ms;
+      current += ms;
     },
     randomPause: () => 1000,
     random: () => 0.5,
   };
+  return {
+    deps,
+    visits,
+    winnerArrivals,
+    moves,
+    getWinner: () => winner,
+    getClock: () => current,
+  };
+}
 
-  const result = await runDraw(ids, winnerId, 15000, deps);
+test("draw engine: single winner is fixed, optional visits happen, and the budget holds", async () => {
+  const ids = ["p0", "p1", "p2", "p3", "p4"];
+  const destinations = Object.fromEntries(
+    ids.map((id, index) => [id, { x: 300 + index * 200, y: 200 }]),
+  );
+  const winnerId = "p4";
+
+  const { deps, visits, moves, getWinner, getClock } = makeDeps(ids, destinations);
+  const result = await runDraw(ids, [winnerId], 15000, deps);
   assert.equal(result, "winner");
-  assert.equal(winner, winnerId);
+  assert.deepEqual(getWinner(), [winnerId]);
   assert.ok(visits.length > 0, "expected at least one optional visit");
   assert.ok(!visits.includes(winnerId), "winner must not be an optional stop");
   assert.equal(moves.at(-1).destination.x, destinations[winnerId].x);
   assert.equal(moves.at(-1).destination.y, destinations[winnerId].y);
   assert.ok(
-    clock <= 15000 + FINAL_TOLERANCE_MS + 1,
-    `draw exceeded budget: ${clock}ms`,
+    getClock() <= 15000 + FINAL_TOLERANCE_MS + 1,
+    `draw exceeded budget: ${getClock()}ms`,
+  );
+});
+
+test("draw engine: multiple winners are all visited and announced once", async () => {
+  const ids = ["p0", "p1", "p2", "p3", "p4", "p5"];
+  const destinations = Object.fromEntries(
+    ids.map((id, index) => [id, { x: 200 + index * 180, y: 200 }]),
+  );
+  const winnerIds = ["p0", "p2", "p4"];
+
+  const { deps, winnerArrivals, moves, getWinner, getClock } = makeDeps(ids, destinations);
+  const result = await runDraw(ids, winnerIds, 15000, deps);
+  assert.equal(result, "winner");
+  assert.deepEqual([...getWinner()].sort(), [...winnerIds].sort());
+  assert.deepEqual(
+    [...winnerArrivals].sort(),
+    [...winnerIds].sort(),
+    "every winner should be approached",
+  );
+  const winnerDestinations = winnerIds.map((id) => destinations[id]);
+  assert.ok(
+    moves.some((move) =>
+      winnerDestinations.some(
+        (dest) =>
+          move.destination.x === dest.x && move.destination.y === dest.y,
+      ),
+    ),
+  );
+  assert.ok(
+    getClock() <= 15000 + FINAL_TOLERANCE_MS + 1,
+    `draw exceeded budget: ${getClock()}ms`,
   );
 });
 
@@ -765,6 +1014,7 @@ test("draw engine: start pulse delays the first move", async () => {
   let clock = 0;
   const moves = [];
   const sleeps = [];
+  let winners = null;
   const deps = {
     start: { x: 0, y: 0 },
     destination: (id) => destinations[id] ?? null,
@@ -775,7 +1025,9 @@ test("draw engine: start pulse delays the first move", async () => {
     onWalking: () => {},
     onVisitArrived: () => {},
     onVisitDeparted: () => {},
-    onWinner: () => {},
+    onWinners: (ids) => {
+      winners = ids;
+    },
     isCancelled: () => false,
     startPulseMs: 250,
     now: () => clock,
@@ -787,8 +1039,9 @@ test("draw engine: start pulse delays the first move", async () => {
     random: () => 0.5,
   };
 
-  const result = await runDraw(ids, "p1", 15000, deps);
+  const result = await runDraw(ids, ["p1"], 15000, deps);
   assert.equal(result, "winner");
+  assert.deepEqual(winners, ["p1"]);
   assert.equal(sleeps[0], 250);
   assert.equal(moves[0].at, 250);
 });
@@ -798,7 +1051,7 @@ test("draw engine: a single participant still fills the full duration", async ()
   const destinations = { p0: { x: 900, y: 400 } };
   let clock = 0;
   const moves = [];
-  let winner = null;
+  let winners = null;
   const deps = {
     start: { x: 0, y: 0 },
     destination: (id) => destinations[id] ?? null,
@@ -809,8 +1062,8 @@ test("draw engine: a single participant still fills the full duration", async ()
     onWalking: () => {},
     onVisitArrived: () => {},
     onVisitDeparted: () => {},
-    onWinner: (id) => {
-      winner = id;
+    onWinners: (ids) => {
+      winners = ids;
     },
     isCancelled: () => false,
     now: () => clock,
@@ -821,9 +1074,9 @@ test("draw engine: a single participant still fills the full duration", async ()
     random: () => 0.5,
   };
 
-  const result = await runDraw(ids, "p0", 15000, deps);
+  const result = await runDraw(ids, ["p0"], 15000, deps);
   assert.equal(result, "winner");
-  assert.equal(winner, "p0");
+  assert.deepEqual(winners, ["p0"]);
   assert.equal(moves.at(-1).destination.x, 900);
   assert.ok(
     clock >= 15000 - 1 && clock <= 15000 + FINAL_TOLERANCE_MS + 1,
@@ -846,7 +1099,7 @@ test("draw engine: cancellation stops the run", async () => {
     onWalking: () => {},
     onVisitArrived: () => {},
     onVisitDeparted: () => {},
-    onWinner: () => {},
+    onWinners: () => {},
     isCancelled: () => clock >= 1500,
     now: () => clock,
     sleep: async (ms) => {
@@ -855,10 +1108,10 @@ test("draw engine: cancellation stops the run", async () => {
     randomPause: () => 1000,
     random: () => 0.5,
   };
-  assert.equal(await runDraw(ids, "p4", 15000, deps), "cancelled");
+  assert.equal(await runDraw(ids, ["p4"], 15000, deps), "cancelled");
 });
 
-test("layout: 12 demo coupons fit at full scale without overlap", () => {
+test("layout: 12 default coupons fit at full scale without overlap", () => {
   const items = people(["Alex", "Bianca", "Carlo", "Diana", "Evan", "Fiona", "Gio", "Hana", "Ivan", "Jessa", "Kyle", "Lina"]).map((entry) => ({
     id: entry.id,
     name: entry.name,
@@ -911,23 +1164,23 @@ test("draw presets include the 15s minimum and the supported ladder", () => {
   assert.ok(FINAL_TOLERANCE_MS > 0);
 });
 
-test("reveal: the winning coupon stays hidden until the cat arrives", () => {
+test("reveal: winning coupons stay hidden until the cat arrives", () => {
   const winnerId = "p1";
   assert.equal(isWinnerRevealed("READY"), false);
   assert.equal(isWinnerRevealed("EXPLORING"), false);
-  assert.equal(isCouponWinner("EXPLORING", winnerId, winnerId), false);
-  assert.equal(isCouponWinner("EXPLORING", winnerId, "p0"), false);
+  assert.equal(isCouponWinner("EXPLORING", [winnerId], winnerId), false);
+  assert.equal(isCouponWinner("EXPLORING", [winnerId], "p0"), false);
 
   assert.equal(isWinnerRevealed("WINNER_FOUND"), true);
-  assert.equal(isCouponWinner("WINNER_FOUND", winnerId, winnerId), true);
-  assert.equal(isCouponWinner("WINNER_FOUND", winnerId, "p0"), false);
+  assert.equal(isCouponWinner("WINNER_FOUND", [winnerId], winnerId), true);
+  assert.equal(isCouponWinner("WINNER_FOUND", [winnerId], "p0"), false);
 
   assert.equal(isWinnerRevealed("WAITING_FOR_NEXT_DRAW"), true);
-  assert.equal(isCouponWinner("WAITING_FOR_NEXT_DRAW", winnerId, winnerId), true);
+  assert.equal(isCouponWinner("WAITING_FOR_NEXT_DRAW", [winnerId], winnerId), true);
 
   assert.equal(isWinnerRevealed("COMPLETED"), true);
-  assert.equal(isCouponWinner("COMPLETED", winnerId, winnerId), true);
-  assert.equal(isCouponWinner("COMPLETED", null, winnerId), false);
+  assert.equal(isCouponWinner("COMPLETED", [winnerId], winnerId), true);
+  assert.equal(isCouponWinner("COMPLETED", [], winnerId), false);
 });
 
 test("stable layout: filtering a winner keeps the remaining positions", () => {

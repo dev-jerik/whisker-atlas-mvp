@@ -14,9 +14,9 @@ export function createWinnerRecord(
 }
 
 /**
- * Append one winner record per completed draw. The dedupe key is the draw
- * number plus participant ID, so a repeated win in a later draw is a new
- * record while a duplicate callback for the same draw cannot double-record.
+ * Append one winner record per winner per completed draw. The dedupe key is
+ * the draw number plus participant ID, so a repeated win in a later draw is a
+ * new record while a duplicate callback for the same draw cannot double-record.
  */
 export function appendWinnerRecord(
   history: readonly WinnerRecord[],
@@ -34,10 +34,10 @@ export function previousWinnerIds(session: RaffleSession): Set<string> {
   return new Set(session.winnerHistory.map((entry) => entry.participantId));
 }
 
-/** Previous winners currently shown as coupons; excludes the current winner. */
+/** Previous winners currently shown as coupons; excludes all current winners. */
 export function visiblePreviousWinnerIds(session: RaffleSession): Set<string> {
   const ids = previousWinnerIds(session);
-  if (session.currentWinnerId) ids.delete(session.currentWinnerId);
+  for (const id of session.currentWinnerIds) ids.delete(id);
   return ids;
 }
 

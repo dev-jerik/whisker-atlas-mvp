@@ -3,8 +3,6 @@ export type Participant = {
   name: string;
 };
 
-export type RaffleMode = "demo" | "actual";
-
 export type WinnerHandlingMode = "remove" | "keep";
 
 export type WinnerRecord = {
@@ -32,13 +30,13 @@ export type CatState =
 export type RaffleSession = {
   state: RaffleState;
   catState: CatState;
-  mode: RaffleMode;
+  winnerCount: number;
   winnerHandling: WinnerHandlingMode;
   participants: Participant[];
   eligibleIds: string[];
   winnerHistory: WinnerRecord[];
   visitedIds: string[];
-  currentWinnerId: string | null;
+  currentWinnerIds: string[];
   currentDestinationId: string | null;
   drawDurationMs: number;
   drawNumber: number;

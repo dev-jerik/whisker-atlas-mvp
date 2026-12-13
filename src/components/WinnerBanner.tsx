@@ -7,12 +7,12 @@ import type {
 
 interface WinnerBannerProps {
   state: RaffleState;
-  winner: Participant | null;
+  winners: Participant[];
   remaining: number;
   participantCount: number;
   winnerHandling: WinnerHandlingMode;
   winnerHistory: WinnerRecord[];
-  currentWinnerId: string | null;
+  currentWinnerIds: string[];
   finishedByUser: boolean;
   canFinish: boolean;
   onNextDraw: () => void;
@@ -22,12 +22,12 @@ interface WinnerBannerProps {
 
 export function WinnerBanner({
   state,
-  winner,
+  winners,
   remaining,
   participantCount,
   winnerHandling,
   winnerHistory,
-  currentWinnerId,
+  currentWinnerIds,
   finishedByUser,
   canFinish,
   onNextDraw,
@@ -43,10 +43,18 @@ export function WinnerBanner({
   const hint = completed
     ? finishedByUser
       ? "Raffle finished. Winner history is below."
-      : "Everyone has won. Thank you!"
+      : "Raffle complete."
     : winnerHandling === "keep"
       ? `${participantCount} participants remain eligible`
       : `${remaining} participant${remaining === 1 ? "" : "s"} still in the draw`;
+
+  const label = completed
+    ? finishedByUser
+      ? "Raffle finished"
+      : "Raffle complete"
+    : winners.length === 1
+      ? "Winner"
+      : "Winners";
 
   return (
     <section
@@ -57,15 +65,9 @@ export function WinnerBanner({
       {visible && (
         <>
           <div className="banner__text">
-            <span className="banner__label">
-              {completed
-                ? finishedByUser
-                  ? "Raffle finished"
-                  : "Raffle complete"
-                : "Winner"}
-            </span>
+            <span className="banner__label">{label}</span>
             <strong className="banner__name">
-              {completed && winner ? winner.name : winner?.name}
+              {winners.map((winner) => winner.name).join(", ")}
             </strong>
             <span className="banner__hint">{hint}</span>
           </div>
@@ -121,7 +123,7 @@ export function WinnerBanner({
                       <span className="banner__history-name">
                         {entry.participantName}
                       </span>
-                      {entry.participantId === currentWinnerId && (
+                      {currentWinnerIds.includes(entry.participantId) && (
                         <span className="banner__current">Current</span>
                       )}
                       {isRepeat && (

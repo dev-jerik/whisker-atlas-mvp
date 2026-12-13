@@ -1,10 +1,9 @@
 import type {
   CatState,
   Participant,
-  RaffleMode,
   RaffleSession,
   WinnerHandlingMode,
-} from "../types";
+} from "../types.ts";
 import { MAX_PARTICIPANTS, createParticipant } from "./participants.ts";
 import { appendWinnerRecord, createWinnerRecord } from "./winnerHistory.ts";
 
@@ -14,49 +13,54 @@ export type RaffleAction =
   | {
       type: "SET_LIST";
       participants: Participant[];
-      mode: RaffleMode;
       winnerHandling?: WinnerHandlingMode;
     }
-  | { type: "LOAD_DEMO"; participants: Participant[] }
   | { type: "ADD_PARTICIPANT"; name: string }
   | { type: "EDIT_PARTICIPANT"; id: string; name: string }
   | { type: "REMOVE_PARTICIPANT"; id: string }
   | { type: "SET_WINNER_HANDLING"; winnerHandling: WinnerHandlingMode }
+  | { type: "SET_WINNER_COUNT"; winnerCount: number }
   | { type: "CLEAR_ENTRIES" }
   | { type: "RESET" }
   | { type: "NEW_RAFFLE" }
   | { type: "SET_DURATION"; durationMs: number }
   | {
       type: "START_DRAW";
-      winnerId: string;
+      winnerIds: string[];
       durationMs: number;
       startedAt: number;
     }
   | { type: "CAT_STATE"; catState: CatState }
   | { type: "VISIT_ARRIVED"; id: string }
   | { type: "VISIT_DEPARTED"; id: string }
-  | { type: "WINNER_FOUND"; id: string }
+  | { type: "WINNER_FOUND"; winnerIds: string[] }
   | { type: "WAITING_FOR_NEXT" }
   | { type: "NEXT_DRAW" }
-  | { type: "NEXT_DRAW_START"; winnerId: string; durationMs: number; startedAt: number }
+  | {
+      type: "NEXT_DRAW_START";
+      winnerIds: string[];
+      durationMs: number;
+      startedAt: number;
+    }
   | { type: "FINISH_RAFFLE" };
 
 export function createSession(
-  mode: RaffleMode,
   participants: Participant[],
   drawDurationMs = 30000,
   winnerHandling: WinnerHandlingMode = "remove",
+  winnerCount = 1,
 ): RaffleSession {
+  const count = Math.max(1, Math.min(winnerCount, participants.length));
   return {
     state: participants.length > 0 ? "READY" : "SETUP",
     catState: "IDLE",
-    mode,
+    winnerCount: count,
     winnerHandling,
     participants,
     eligibleIds: participants.map((participant) => participant.id),
     winnerHistory: [],
     visitedIds: [],
-    currentWinnerId: null,
+    currentWinnerIds: [],
     currentDestinationId: null,
     drawDurationMs,
     drawNumber: 0,
@@ -73,18 +77,22 @@ export function canManageParticipants(session: RaffleSession): boolean {
     (session.state === "SETUP" || session.state === "READY") &&
     session.drawNumber === 0 &&
     session.winnerHistory.length === 0 &&
-    session.currentWinnerId === null
+    session.currentWinnerIds.length === 0
   );
 }
 
 /** The global mode can change only before the first draw. */
 export function canChangeWinnerHandling(session: RaffleSession): boolean {
-  return (
-    (session.state === "SETUP" || session.state === "READY") &&
-    session.drawNumber === 0 &&
-    session.winnerHistory.length === 0 &&
-    session.currentWinnerId === null
-  );
+  return canManageParticipants(session);
+}
+
+/** The winner count can change only before the first draw. */
+export function canChangeWinnerCount(session: RaffleSession): boolean {
+  return canManageParticipants(session);
+}
+
+function clampedWinnerCount(session: RaffleSession, count: number): number {
+  return Math.max(1, Math.min(count, session.participants.length));
 }
 
 function freshDrawTimings(session: RaffleSession): Pick<
@@ -100,6 +108,26 @@ function freshDrawTimings(session: RaffleSession): Pick<
   };
 }
 
+function resetProgress(
+  session: RaffleSession,
+  participants: Participant[],
+  winnerHandling: WinnerHandlingMode,
+): RaffleSession {
+  return {
+    ...session,
+    participants,
+    eligibleIds: participants.map((participant) => participant.id),
+    winnerHistory: [],
+    visitedIds: [],
+    currentWinnerIds: [],
+    currentDestinationId: null,
+    state: participants.length > 0 ? "READY" : "SETUP",
+    catState: "IDLE",
+    winnerHandling,
+    ...freshDrawTimings(session),
+  };
+}
+
 export function raffleReducer(
   session: RaffleSession,
   action: RaffleAction,
@@ -112,67 +140,22 @@ export function raffleReducer(
 
       if (action.participants.length === 0) {
         return {
-          ...session,
-          participants: [],
-          eligibleIds: [],
-          winnerHistory: [],
-          visitedIds: [],
-          currentWinnerId: null,
-          currentDestinationId: null,
-          state: "SETUP",
-          catState: "IDLE",
-          mode: action.mode,
+          ...resetProgress(session, [], "remove"),
           winnerHandling: "remove",
-          ...freshDrawTimings(session),
+          winnerCount: 1,
         };
       }
 
       return {
-        ...session,
-        participants: action.participants,
-        eligibleIds: action.participants.map((participant) => participant.id),
-        winnerHistory: [],
-        visitedIds: [],
-        currentWinnerId: null,
-        currentDestinationId: null,
-        state: "READY",
-        catState: "IDLE",
-        mode: action.mode,
-        winnerHandling: action.winnerHandling ?? session.winnerHandling,
-        ...freshDrawTimings(session),
-      };
-    }
-
-    case "LOAD_DEMO": {
-      if (action.participants.length === 0) {
-        return {
-          ...session,
-          participants: [],
-          eligibleIds: [],
-          winnerHistory: [],
-          visitedIds: [],
-          currentWinnerId: null,
-          currentDestinationId: null,
-          state: "SETUP",
-          catState: "IDLE",
-          mode: "actual",
-          winnerHandling: "remove",
-          ...freshDrawTimings(session),
-        };
-      }
-      return {
-        ...session,
-        participants: action.participants,
-        eligibleIds: action.participants.map((participant) => participant.id),
-        winnerHistory: [],
-        visitedIds: [],
-        currentWinnerId: null,
-        currentDestinationId: null,
-        state: "READY",
-        catState: "IDLE",
-        mode: "demo",
-        winnerHandling: "remove",
-        ...freshDrawTimings(session),
+        ...resetProgress(
+          session,
+          action.participants,
+          action.winnerHandling ?? session.winnerHandling,
+        ),
+        winnerCount: Math.max(
+          1,
+          Math.min(session.winnerCount, action.participants.length),
+        ),
       };
     }
 
@@ -188,6 +171,7 @@ export function raffleReducer(
         ...session,
         participants,
         eligibleIds: [...session.eligibleIds, participant.id],
+        winnerCount: clampedWinnerCount(session, session.winnerCount),
         state: participants.length > 0 ? "READY" : "SETUP",
       };
     }
@@ -221,6 +205,7 @@ export function raffleReducer(
         eligibleIds: session.eligibleIds.filter(
           (id) => id !== action.id,
         ),
+        winnerCount: clampedWinnerCount(session, session.winnerCount),
         state: participants.length > 0 ? "READY" : "SETUP",
       };
     }
@@ -236,44 +221,37 @@ export function raffleReducer(
       return { ...session, winnerHandling: action.winnerHandling };
     }
 
-    case "CLEAR_ENTRIES": {
+    case "SET_WINNER_COUNT": {
+      if (!canChangeWinnerCount(session)) return session;
+      if (!Number.isInteger(action.winnerCount) || action.winnerCount < 1) {
+        return session;
+      }
       return {
         ...session,
-        participants: [],
-        eligibleIds: [],
-        winnerHistory: [],
-        visitedIds: [],
-        currentWinnerId: null,
-        currentDestinationId: null,
-        state: "SETUP",
-        catState: "IDLE",
-        mode: "actual",
+        winnerCount: clampedWinnerCount(session, action.winnerCount),
+      };
+    }
+
+    case "CLEAR_ENTRIES": {
+      return {
+        ...resetProgress(session, [], "remove"),
         winnerHandling: "remove",
-        ...freshDrawTimings(session),
+        winnerCount: 1,
       };
     }
 
     case "RESET": {
       return {
-        ...session,
-        participants: [],
-        eligibleIds: [],
-        winnerHistory: [],
-        visitedIds: [],
-        currentWinnerId: null,
-        currentDestinationId: null,
-        state: "SETUP",
-        catState: "IDLE",
-        mode: "actual",
+        ...resetProgress(session, [], "remove"),
         winnerHandling: "remove",
-        ...freshDrawTimings(session),
+        winnerCount: 1,
       };
     }
 
     case "NEW_RAFFLE": {
       // Allowed after a draw has produced a winner, or after completion.
-      // Returns to SETUP with participants kept so the user can choose the
-      // winner-handling mode again.
+      // Returns to READY with participants kept so the user can choose the
+      // winner-handling mode again. The winner count persists.
       if (session.state === "EXPLORING") return session;
       if (session.state !== "COMPLETED" && session.winnerHistory.length === 0) {
         return session;
@@ -283,7 +261,7 @@ export function raffleReducer(
         eligibleIds: session.participants.map((participant) => participant.id),
         winnerHistory: [],
         visitedIds: [],
-        currentWinnerId: null,
+        currentWinnerIds: [],
         currentDestinationId: null,
         state: "READY",
         catState: "IDLE",
@@ -306,13 +284,16 @@ export function raffleReducer(
 
     case "START_DRAW": {
       if (session.state !== "READY") return session;
-      if (!session.eligibleIds.includes(action.winnerId)) return session;
+      const winnerIds = [...new Set(action.winnerIds)];
+      if (winnerIds.length === 0) return session;
+      if (winnerIds.length !== session.winnerCount) return session;
+      if (!winnerIds.every((id) => session.eligibleIds.includes(id))) return session;
       if (action.durationMs < MIN_DRAW_MS) return session;
       return {
         ...session,
         state: "EXPLORING",
         catState: "PULSING",
-        currentWinnerId: action.winnerId,
+        currentWinnerIds: winnerIds,
         currentDestinationId: null,
         visitedIds: [],
         drawNumber: session.drawNumber + 1,
@@ -352,29 +333,34 @@ export function raffleReducer(
 
     case "WINNER_FOUND": {
       if (session.state !== "EXPLORING") return session;
-      if (session.currentWinnerId !== action.id) return session;
+      const winnerIds = [...new Set(action.winnerIds)];
+      if (winnerIds.length === 0) return session;
+      const current = new Set(session.currentWinnerIds);
+      if (
+        winnerIds.length !== session.currentWinnerIds.length ||
+        !winnerIds.every((id) => current.has(id))
+      ) {
+        return session;
+      }
 
-      const winner =
-        session.participants.find(
-          (participant) => participant.id === action.id,
-        ) ?? null;
-      if (!winner) return session;
+      let winnerHistory = session.winnerHistory;
+      for (const id of winnerIds) {
+        const winner =
+          session.participants.find((participant) => participant.id === id) ?? null;
+        if (!winner) return session;
+        winnerHistory = appendWinnerRecord(
+          winnerHistory,
+          createWinnerRecord(session.drawNumber, winner, session.winnerHandling),
+        );
+      }
 
-      const record = createWinnerRecord(
-        session.drawNumber,
-        winner,
-        session.winnerHandling,
-      );
-      const winnerHistory = appendWinnerRecord(
-        session.winnerHistory,
-        record,
-      );
       const eligibleIds =
         session.winnerHandling === "remove"
-          ? session.eligibleIds.filter((id) => id !== winner.id)
+          ? session.eligibleIds.filter((id) => !winnerIds.includes(id))
           : session.eligibleIds;
       const isFinal =
-        session.winnerHandling === "remove" && eligibleIds.length === 0;
+        session.winnerHandling === "remove" &&
+        eligibleIds.length < session.winnerCount;
 
       return {
         ...session,
@@ -382,7 +368,7 @@ export function raffleReducer(
         eligibleIds,
         winnerHistory,
         catState: "WINNER_IDLE",
-        currentDestinationId: winner.id,
+        currentDestinationId: winnerIds[winnerIds.length - 1],
         drawDeadline: null,
       };
     }
@@ -399,22 +385,34 @@ export function raffleReducer(
       ) {
         return session;
       }
-      if (!session.currentWinnerId) return session;
 
       const eligibleIds =
         session.winnerHandling === "remove"
           ? session.eligibleIds.filter(
-              (id) => id !== session.currentWinnerId,
+              (id) => !session.currentWinnerIds.includes(id),
             )
           : session.eligibleIds;
+
+      if (eligibleIds.length < session.winnerCount) {
+        return {
+          ...session,
+          state: "COMPLETED",
+          catState: "IDLE",
+          currentWinnerIds: [],
+          currentDestinationId: null,
+          visitedIds: [],
+          drawStartedAt: null,
+          drawDeadline: null,
+        };
+      }
 
       return {
         ...session,
         eligibleIds,
-        visitedIds: [],
-        currentWinnerId: null,
+        currentWinnerIds: [],
         currentDestinationId: null,
-        state: eligibleIds.length === 0 ? "COMPLETED" : "READY",
+        visitedIds: [],
+        state: "READY",
         catState: "IDLE",
         drawId: session.drawId + 1,
         drawStartedAt: null,
@@ -429,24 +427,25 @@ export function raffleReducer(
       ) {
         return session;
       }
-      if (!session.currentWinnerId) return session;
 
       const eligibleIds =
         session.winnerHandling === "remove"
           ? session.eligibleIds.filter(
-              (id) => id !== session.currentWinnerId,
+              (id) => !session.currentWinnerIds.includes(id),
             )
           : session.eligibleIds;
+      const winnerIds = [...new Set(action.winnerIds)];
 
-      if (!eligibleIds.includes(action.winnerId)) return session;
+      if (winnerIds.length !== session.winnerCount) return session;
+      if (!winnerIds.every((id) => eligibleIds.includes(id))) return session;
       if (action.durationMs < MIN_DRAW_MS) return session;
 
       return {
         ...session,
         eligibleIds,
-        visitedIds: [],
-        currentWinnerId: action.winnerId,
+        currentWinnerIds: winnerIds,
         currentDestinationId: null,
+        visitedIds: [],
         state: "EXPLORING",
         catState: "PULSING",
         drawNumber: session.drawNumber + 1,
@@ -466,12 +465,13 @@ export function raffleReducer(
       ) {
         return session;
       }
-      if (!session.currentWinnerId) return session;
+      if (session.currentWinnerIds.length === 0) return session;
 
       return {
         ...session,
         state: "COMPLETED",
         catState: "IDLE",
+        currentWinnerIds: [],
         currentDestinationId: null,
         visitedIds: [],
         drawStartedAt: null,

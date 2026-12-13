@@ -1,8 +1,8 @@
 import type { RaffleState } from "../types";
 
 /**
- * The winner is chosen before the cat moves so the route can be planned. The
- * coupon must not reveal it until the cat arrives; only the completed draw
+ * Winners are chosen before the cat moves so the route can be planned. The
+ * coupons must not reveal them until the cat arrives; only the completed draw
  * states should show the winner highlight.
  */
 export function isWinnerRevealed(state: RaffleState): boolean {
@@ -15,8 +15,8 @@ export function isWinnerRevealed(state: RaffleState): boolean {
 
 export function isCouponWinner(
   state: RaffleState,
-  currentWinnerId: string | null,
+  currentWinnerIds: readonly string[],
   tileId: string,
 ): boolean {
-  return isWinnerRevealed(state) && currentWinnerId === tileId;
+  return isWinnerRevealed(state) && currentWinnerIds.includes(tileId);
 }

@@ -186,18 +186,6 @@ button {
   text-transform: uppercase;
 }
 
-.pill--demo {
-  background: #ffe9bd;
-}
-
-.pill--actual {
-  background: #d6f0cf;
-}
-
-.pill--live {
-  background: #ffd7df;
-}
-
 .pill--winner {
   background: #ffe08a;
 }
@@ -212,6 +200,10 @@ button {
 
 .pill--keep {
   background: #ffe08a;
+}
+
+.pill--count {
+  background: #cde7ff;
 }
 
 .sr-only {
@@ -335,8 +327,10 @@ button {
 
 .banner__name {
   font-size: clamp(24px, 4vw, 40px);
-  line-height: 1;
+  line-height: 1.05;
   text-wrap: balance;
+  overflow-wrap: anywhere;
+  max-width: min(100%, 900px);
 }
 
 .banner__hint {
@@ -857,6 +851,33 @@ button {
 .field__label {
   font-size: 13px;
   font-weight: 900;
+}
+
+.winner-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.winner-count__input {
+  width: 76px;
+  min-height: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 900;
+  text-align: center;
+}
+
+.winner-count .btn {
+  min-width: 44px;
+}
+
+.winner-count__input:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .textarea {

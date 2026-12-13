@@ -14,7 +14,7 @@ import { Overlay } from "./components/Overlay";
 import { Controls } from "./components/Controls";
 import { Coupon } from "./components/Coupon";
 import { WinnerBanner } from "./components/WinnerBanner";
-import { DEMO_TEXT, createDemoParticipants } from "./names";
+import { DEFAULT_TEXT, createDefaultParticipants } from "./names";
 import { CAT_WIDTH, CAT_HEIGHT, scatterCoupons } from "./layout/couponLayout";
 import { filterTiles, scaleTiles } from "./layout/stableLayout";
 import {
@@ -25,6 +25,7 @@ import {
   runDraw,
 } from "./raffle/drawController";
 import {
+  canChangeWinnerCount,
   canChangeWinnerHandling,
   canManageParticipants,
   createSession,
@@ -33,8 +34,8 @@ import {
 } from "./raffle/raffleReducer";
 import { MAX_PARTICIPANTS, inspectNames, parseParticipants } from "./raffle/participants";
 import { isCouponWinner } from "./raffle/reveal";
-import { selectWinner } from "./raffle/winnerSelection";
-import { lastWinner, visiblePreviousWinnerIds as getVisiblePreviousWinnerIds } from "./raffle/winnerHistory";
+import { selectWinners } from "./raffle/winnerSelection";
+import { visiblePreviousWinnerIds as getVisiblePreviousWinnerIds } from "./raffle/winnerHistory";
 import type { LayoutTile, Point, RaffleSession } from "./types";
 
 const INITIAL_DURATION_MS = 30000;
@@ -50,12 +51,17 @@ const LOCKED_STATES = new Set([
 ]);
 
 function initSession(): RaffleSession {
-  return createSession("demo", createDemoParticipants(), INITIAL_DURATION_MS);
+  return createSession(
+    createDefaultParticipants(),
+    INITIAL_DURATION_MS,
+    "remove",
+    1,
+  );
 }
 
 export default function App() {
   const [session, dispatch] = useReducer(raffleReducer, null, initSession);
-  const [bulkDraft, setBulkDraft] = useState(DEMO_TEXT);
+  const [bulkDraft, setBulkDraft] = useState(DEFAULT_TEXT);
   const [bulkDirty, setBulkDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -63,7 +69,7 @@ export default function App() {
   const [catPulse, setCatPulse] = useState({ duration: 0, delay: 0 });
   const [confirm, setConfirm] = useState<
     | {
-        kind: "clear" | "new-raffle" | "finish" | "load-demo";
+        kind: "clear" | "new-raffle" | "finish";
         title: string;
         message: string;
         confirmLabel: string;
@@ -94,6 +100,7 @@ export default function App() {
 
   const canManage = canManageParticipants(session);
   const canChangeMode = canChangeWinnerHandling(session);
+  const canChangeCount = canChangeWinnerCount(session);
   const showSetupPanel =
     session.state === "SETUP" || session.state === "READY";
   const visualState =
@@ -114,12 +121,7 @@ export default function App() {
         (entry) => entry.participantId === participant.id,
       ),
     );
-  const historyNoun = session.winnerHandling === "keep" ? "win" : "winner";
-  const historyLabel = `${session.winnerHistory.length} ${
-    session.winnerHistory.length === 1 ? historyNoun : `${historyNoun}s`
-  }`;
-  const showModeInTopbar =
-    session.state === "SETUP" || session.state === "READY";
+  const historyLabel = `${session.winnerHistory.length} wins`;
   const showHistoryInTopbar =
     session.state === "WINNER_FOUND" ||
     session.state === "WAITING_FOR_NEXT_DRAW" ||
@@ -132,23 +134,19 @@ export default function App() {
 
   const displayedIds = useMemo(() => {
     if (session.state === "COMPLETED") {
-      if (session.finishedByUser) return session.eligibleIds;
-      return session.currentWinnerId ? [session.currentWinnerId] : [];
+      return [...new Set([...session.eligibleIds, ...session.currentWinnerIds])];
     }
     if (
       session.state === "WINNER_FOUND" ||
       session.state === "WAITING_FOR_NEXT_DRAW"
     ) {
-      const ids = new Set(session.eligibleIds);
-      if (session.currentWinnerId) ids.add(session.currentWinnerId);
-      return [...ids];
+      return [...new Set([...session.eligibleIds, ...session.currentWinnerIds])];
     }
     return session.eligibleIds;
   }, [
     session.state,
     session.eligibleIds,
-    session.currentWinnerId,
-    session.finishedByUser,
+    session.currentWinnerIds,
   ]);
 
   useEffect(() => {
@@ -225,9 +223,9 @@ export default function App() {
   useEffect(() => {
     if (tiles.length === 0) return;
     if (session.state === "WINNER_FOUND" || session.state === "WAITING_FOR_NEXT_DRAW") {
-      const winnerTile = tiles.find(
-        (entry) => entry.id === session.currentWinnerId,
-      );
+      const focusId =
+        session.currentDestinationId ?? session.currentWinnerIds.at(-1);
+      const winnerTile = tiles.find((entry) => entry.id === focusId);
       if (winnerTile) {
         positionCat(
           winnerTile.x + winnerTile.w / 2 - CAT_WIDTH / 2,
@@ -251,7 +249,8 @@ export default function App() {
   }, [
     session.state,
     session.eligibleIds,
-    session.currentWinnerId,
+    session.currentWinnerIds,
+    session.currentDestinationId,
     tiles,
     positionCat,
   ]);
@@ -352,7 +351,6 @@ export default function App() {
     dispatch({
       type: "SET_LIST",
       participants: parsed.participants,
-      mode: session.mode,
       winnerHandling: session.winnerHandling,
     });
     setBulkDirty(false);
@@ -389,22 +387,6 @@ export default function App() {
     dispatch({ type: "REMOVE_PARTICIPANT", id });
   }, []);
 
-  const handleLoadDemo = useCallback(() => {
-    if (session.participants.length > 0 || session.winnerHistory.length > 0) {
-      setConfirm({
-        kind: "load-demo",
-        title: "Load demo participants?",
-        message:
-          "This replaces the current list and resets the raffle. Continue?",
-        confirmLabel: "Load demo",
-      });
-      return;
-    }
-    dispatch({ type: "LOAD_DEMO", participants: createDemoParticipants() });
-    setBulkDirty(false);
-    setError(null);
-  }, [session.participants.length, session.winnerHistory.length]);
-
   const handleClear = useCallback(() => {
     if (session.participants.length === 0 && session.winnerHistory.length === 0) {
       dispatch({ type: "CLEAR_ENTRIES" });
@@ -417,7 +399,7 @@ export default function App() {
       title: "Clear all participants?",
       message: `This removes ${session.participants.length} participant${
         session.participants.length === 1 ? "" : "s"
-      } and resets the current raffle. This cannot be undone.`,
+      } and resets the current raffle and winner history. This cannot be undone.`,
       confirmLabel: "Clear entries",
     });
   }, [session.participants.length, session.winnerHistory.length]);
@@ -438,7 +420,7 @@ export default function App() {
   }, [session.winnerHistory.length, session.state]);
 
   const requestFinish = useCallback(() => {
-    if (session.winnerHandling !== "keep" || !session.currentWinnerId) return;
+    if (session.winnerHandling !== "keep" || session.currentWinnerIds.length === 0) return;
     setConfirm({
       kind: "finish",
       title: "Finish this raffle?",
@@ -446,12 +428,12 @@ export default function App() {
         "This ends the session and keeps the winner history. You can start a new raffle afterward.",
       confirmLabel: "Finish Raffle",
     });
-  }, [session.winnerHandling, session.currentWinnerId]);
+  }, [session.winnerHandling, session.currentWinnerIds]);
 
   const beginDraw = useCallback(
     (
       eligibleIds: readonly string[],
-      winnerId: string,
+      winnerIds: string[],
       durationMs: number,
       action: "START_DRAW" | "NEXT_DRAW_START",
     ) => {
@@ -472,15 +454,14 @@ export default function App() {
           : {
               duration:
                 START_PULSE_DURATION_MIN +
-                Math.random() *
-                  (START_PULSE_DURATION_MAX - START_PULSE_DURATION_MIN),
+                Math.random() * (START_PULSE_DURATION_MAX - START_PULSE_DURATION_MIN),
               delay: Math.random() * START_PULSE_DELAY_MAX,
             },
       );
 
-      dispatch({ type: action, winnerId, durationMs, startedAt });
+      dispatch({ type: action, winnerIds, durationMs, startedAt });
 
-      void runDraw(eligibleIds, winnerId, durationMs, {
+      void runDraw(eligibleIds, winnerIds, durationMs, {
         start: { ...catPosRef.current },
         destination: destinationFor,
         moveTo: moveCat,
@@ -497,9 +478,19 @@ export default function App() {
             dispatch({ type: "VISIT_DEPARTED", id });
           }
         },
-        onWinner: (id) => {
+        onWinnerArrived: () => {
           if (token === drawToken.current) {
-            dispatch({ type: "WINNER_FOUND", id });
+            dispatch({ type: "CAT_STATE", catState: "THINKING" });
+          }
+        },
+        onWinnerDeparted: () => {
+          if (token === drawToken.current) {
+            dispatch({ type: "CAT_STATE", catState: "WALKING" });
+          }
+        },
+        onWinners: (ids) => {
+          if (token === drawToken.current) {
+            dispatch({ type: "WINNER_FOUND", winnerIds: ids });
           }
         },
         isCancelled: () => token !== drawToken.current,
@@ -523,14 +514,25 @@ export default function App() {
       return;
     }
     if (session.eligibleIds.length === 0) return;
+    if (session.winnerCount > session.eligibleIds.length) {
+      setError("Add more participants or reduce the winner count.");
+      return;
+    }
     if (session.drawDurationMs < MIN_DRAW_MS) return;
 
-    const winner = selectWinner(session.participants, session.eligibleIds);
-    if (!winner) return;
+    const winners = selectWinners(
+      session.participants,
+      session.eligibleIds,
+      session.winnerCount,
+    );
+    if (winners.length !== session.winnerCount) {
+      setError("Not enough eligible participants for that many winners.");
+      return;
+    }
 
     beginDraw(
       session.eligibleIds,
-      winner.id,
+      winners.map((winner) => winner.id),
       session.drawDurationMs,
       "START_DRAW",
     );
@@ -541,25 +543,30 @@ export default function App() {
     session.eligibleIds,
     session.participants,
     session.state,
+    session.winnerCount,
   ]);
 
   const handleNextDraw = useCallback(() => {
     const nextEligible =
       session.winnerHandling === "remove"
         ? session.eligibleIds.filter(
-            (id) => id !== session.currentWinnerId,
+            (id) => !session.currentWinnerIds.includes(id),
           )
         : session.eligibleIds;
 
-    if (nextEligible.length === 0) {
+    if (nextEligible.length < session.winnerCount) {
       drawToken.current += 1;
       cancelCatMotion();
       dispatch({ type: "NEXT_DRAW" });
       return;
     }
 
-    const winner = selectWinner(session.participants, nextEligible);
-    if (!winner) {
+    const winners = selectWinners(
+      session.participants,
+      nextEligible,
+      session.winnerCount,
+    );
+    if (winners.length !== session.winnerCount) {
       drawToken.current += 1;
       cancelCatMotion();
       dispatch({ type: "NEXT_DRAW" });
@@ -568,18 +575,19 @@ export default function App() {
 
     beginDraw(
       nextEligible,
-      winner.id,
+      winners.map((winner) => winner.id),
       session.drawDurationMs,
       "NEXT_DRAW_START",
     );
   }, [
     beginDraw,
     cancelCatMotion,
-    session.currentWinnerId,
+    session.currentWinnerIds,
     session.drawDurationMs,
     session.eligibleIds,
     session.participants,
     session.winnerHandling,
+    session.winnerCount,
   ]);
 
   const cancelConfirm = useCallback(() => setConfirm(null), []);
@@ -598,23 +606,36 @@ export default function App() {
       case "finish":
         dispatch({ type: "FINISH_RAFFLE" });
         break;
-      case "load-demo":
-        dispatch({ type: "LOAD_DEMO", participants: createDemoParticipants() });
-        setBulkDirty(false);
-        break;
     }
     setError(null);
     setConfirm(null);
   }, [confirm]);
 
-  const currentWinnerParticipant = session.currentWinnerId
-    ? participantById.get(session.currentWinnerId) ?? null
-    : null;
-  const previousRecord = lastWinner(session);
-  const fallbackWinner = previousRecord
-    ? participantById.get(previousRecord.participantId) ?? null
-    : null;
-  const bannerWinner = currentWinnerParticipant ?? fallbackWinner;
+  const currentWinners = useMemo(
+    () =>
+      session.currentWinnerIds
+        .map((id) => participantById.get(id) ?? null)
+        .filter((participant): participant is NonNullable<typeof participant> =>
+          Boolean(participant),
+        ),
+    [session.currentWinnerIds, participantById],
+  );
+
+  const lastDrawNumber = session.winnerHistory[session.winnerHistory.length - 1]?.drawNumber ?? 0;
+  const lastDrawWinners = useMemo(
+    () =>
+      session.winnerHistory
+        .filter((entry) => entry.drawNumber === lastDrawNumber)
+        .map((entry) => participantById.get(entry.participantId) ?? null)
+        .filter((participant): participant is NonNullable<typeof participant> =>
+          Boolean(participant),
+        ),
+    // participantById changes only when participants change; include it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [session.winnerHistory, lastDrawNumber],
+  );
+
+  const bannerWinners = currentWinners.length > 0 ? currentWinners : lastDrawWinners;
   const announcing =
     session.state === "WINNER_FOUND" ||
     session.state === "WAITING_FOR_NEXT_DRAW" ||
@@ -623,7 +644,7 @@ export default function App() {
     session.winnerHandling === "keep" &&
     (session.state === "WINNER_FOUND" ||
       session.state === "WAITING_FOR_NEXT_DRAW") &&
-    Boolean(session.currentWinnerId);
+    session.currentWinnerIds.length > 0;
   const bannerRemaining =
     session.winnerHandling === "keep"
       ? session.participants.length
@@ -668,18 +689,13 @@ export default function App() {
             </span>
             <div className="brand__text">
               <h1>Whisker Atlas</h1>
-              <span className={`pill pill--${session.mode}`}>
-                {session.mode === "demo" ? "Demo Mode" : "Actual Mode"}
+              <span className="pill pill--count">
+                {session.winnerCount} winner{session.winnerCount === 1 ? "" : "s"} per draw
               </span>
             </div>
           </div>
         </div>
         <div className="stats">
-          {showModeInTopbar && (
-            <span className={`pill pill--${session.winnerHandling}`}>
-              {session.winnerHandling === "keep" ? "Keep Winner" : "Remove Winner"}
-            </span>
-          )}
           <span>
             {session.winnerHandling === "keep"
               ? session.participants.length
@@ -717,7 +733,7 @@ export default function App() {
                   }
                   winner={isCouponWinner(
                     session.state,
-                    session.currentWinnerId,
+                    session.currentWinnerIds,
                     tile.id,
                   )}
                   previousWinner={
@@ -765,6 +781,7 @@ export default function App() {
                 session={session}
                 canManage={canManage}
                 canChangeMode={canChangeMode}
+                canChangeCount={canChangeCount}
                 bulkDraft={bulkDraft}
                 bulkDirty={bulkDirty}
                 error={error}
@@ -776,7 +793,6 @@ export default function App() {
                 onAdd={handleAdd}
                 onEdit={handleEdit}
                 onRemove={handleRemove}
-                onLoadDemo={handleLoadDemo}
                 onClear={handleClear}
                 onStart={handleStart}
                 onNewRaffle={requestNewRaffle}
@@ -785,6 +801,9 @@ export default function App() {
                 }
                 onWinnerHandlingChange={(mode) =>
                   dispatch({ type: "SET_WINNER_HANDLING", winnerHandling: mode })
+                }
+                onWinnerCountChange={(count) =>
+                  dispatch({ type: "SET_WINNER_COUNT", winnerCount: count })
                 }
                 menuOpen={menuOpen}
               />
@@ -795,12 +814,12 @@ export default function App() {
         <Overlay active={announcing} label="Winner announcement">
           <WinnerBanner
             state={session.state}
-            winner={bannerWinner}
+            winners={bannerWinners}
             remaining={bannerRemaining}
             participantCount={session.participants.length}
             winnerHandling={session.winnerHandling}
             winnerHistory={session.winnerHistory}
-            currentWinnerId={session.currentWinnerId}
+            currentWinnerIds={session.currentWinnerIds}
             finishedByUser={session.finishedByUser}
             canFinish={canFinish}
             onNextDraw={handleNextDraw}

@@ -28,7 +28,10 @@ export interface DrawDeps {
   onWalking(): void;
   onVisitArrived(id: string): void;
   onVisitDeparted(id: string): void;
-  onWinner(id: string): void;
+  /** Winner arrivals do not pulse the coupon, so the winner stays hidden. */
+  onWinnerArrived?(id: string): void;
+  onWinnerDeparted?(id: string): void;
+  onWinners(ids: string[]): void;
   isCancelled(): boolean;
   startPulseMs?: number;
   now?: () => number;
@@ -62,14 +65,16 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
 /**
  * Run one draw inside a strict time budget.
  *
- * The winner is already chosen by the caller. The cat visits a random subset
- * of eligible coupons (revisits allowed) with 0.8-2.0s thinking pauses, always
- * reserving time to reach the winner. As the deadline approaches it stops
- * starting optional visits and goes straight to the winner.
+ * All winners are chosen by the caller before the cat moves. The cat visits a
+ * random subset of eligible coupons (revisits allowed) with 0.8-2.0s thinking
+ * pauses, always reserving time to visit every winner in a shuffled order.
+ * As the deadline approaches it stops starting optional visits and goes
+ * straight to the winners. The single onWinners callback fires once, after
+ * the last winner has been visited and the budget is respected.
  */
 export async function runDraw(
   eligibleIds: readonly string[],
-  winnerId: string,
+  winnerIds: readonly string[],
   durationMs: number,
   deps: DrawDeps,
 ): Promise<DrawResult> {
@@ -82,6 +87,17 @@ export async function runDraw(
     (() =>
       MIN_VISIT_PAUSE_MS + random() * (MAX_VISIT_PAUSE_MS - MIN_VISIT_PAUSE_MS));
 
+  const uniqueWinners = [...new Set(winnerIds)];
+  if (uniqueWinners.length === 0) return "cancelled";
+
+  const winnerOrder = shuffled(uniqueWinners, random);
+  const destinations = new Map<string, Point>();
+  for (const id of winnerOrder) {
+    const dest = deps.destination(id);
+    if (!dest) return "cancelled";
+    destinations.set(id, dest);
+  }
+
   const deadline = now() + Math.max(0, durationMs);
 
   let current = deps.start;
@@ -93,58 +109,89 @@ export async function runDraw(
     if (deps.isCancelled()) return "cancelled";
   }
 
-  const goWinner = async (): Promise<DrawResult> => {
-    if (deps.isCancelled()) return "cancelled";
-    const winnerDestination = deps.destination(winnerId);
-    if (!winnerDestination) return "cancelled";
-    const remaining = deadline - now();
-    const dist = distance(current, winnerDestination);
-    let moveSpeed = speed;
-    let duration = clampMove((dist / moveSpeed) * 1000);
+  const routeDuration = (from: Point, ids: readonly string[]): number => {
+    let total = 0;
+    let cursor = from;
+    for (const id of ids) {
+      const dest = destinations.get(id);
+      if (!dest) return Number.POSITIVE_INFINITY;
+      total += clampMove((distance(cursor, dest) / speed) * 1000);
+      cursor = dest;
+    }
+    return total;
+  };
 
-    if (duration > remaining + FINAL_TOLERANCE_MS) {
-      const available = Math.max(0, remaining - FINAL_TOLERANCE_MS);
-      const neededSpeed = dist / Math.max(0.05, available / 1000);
-      moveSpeed = Math.max(moveSpeed, Math.min(MAX_SPEED, neededSpeed));
-      duration = clampMove((dist / moveSpeed) * 1000);
+  const goWinners = async (): Promise<DrawResult> => {
+    let cursor = current;
+    for (let index = 0; index < winnerOrder.length; index += 1) {
+      if (deps.isCancelled()) return "cancelled";
+      const id = winnerOrder[index];
+      const dest = destinations.get(id);
+      if (!dest) return "cancelled";
+
+      const remaining = deadline - now();
+      let duration = clampMove((distance(cursor, dest) / speed) * 1000);
       if (duration > remaining + FINAL_TOLERANCE_MS) {
-        duration = Math.max(
-          MIN_MOVE_MS,
-          Math.min(MAX_MOVE_MS, remaining + FINAL_TOLERANCE_MS),
-        );
+        const available = Math.max(0, remaining - FINAL_TOLERANCE_MS);
+        const neededSpeed = distance(cursor, dest) / Math.max(0.05, available / 1000);
+        speed = Math.max(speed, Math.min(MAX_SPEED, neededSpeed));
+        duration = clampMove((distance(cursor, dest) / speed) * 1000);
+        if (duration > remaining + FINAL_TOLERANCE_MS) {
+          duration = Math.max(
+            MIN_MOVE_MS,
+            Math.min(MAX_MOVE_MS, remaining + FINAL_TOLERANCE_MS),
+          );
+        }
       }
+
+      deps.onWalking();
+      await deps.moveTo(dest, duration);
+      if (deps.isCancelled()) return "cancelled";
+
+      deps.onWinnerArrived?.(id);
+      current = dest;
+      currentId = id;
+      cursor = dest;
+
+      const remainingAfter = deadline - now();
+      const restRoute = routeDuration(dest, winnerOrder.slice(index + 1));
+      const maxPause = Math.max(0, remainingAfter - restRoute - FINAL_TOLERANCE_MS);
+      const pauseMs = Math.min(
+        MAX_VISIT_PAUSE_MS,
+        Math.max(MIN_VISIT_PAUSE_MS, randomPause()),
+        maxPause,
+      );
+      if (pauseMs > 0) {
+        await sleep(pauseMs);
+        if (deps.isCancelled()) return "cancelled";
+      }
+      deps.onWinnerDeparted?.(id);
     }
 
-    deps.onWalking();
-    await deps.moveTo(winnerDestination, duration);
-    if (deps.isCancelled()) return "cancelled";
     const wait = deadline - now();
     if (wait > 0) {
       await sleep(wait);
       if (deps.isCancelled()) return "cancelled";
     }
-    deps.onWinner(winnerId);
+    deps.onWinners([...winnerIds]);
     return "winner";
   };
 
+  const winnerRouteFrom = (from: Point): number =>
+    routeDuration(from, winnerOrder) + FINAL_TOLERANCE_MS;
+
+  let reserve = winnerRouteFrom(current);
   const maxIterations = Math.max(40, eligibleIds.length * 3 + 40);
 
   for (let iteration = 0; iteration < maxIterations; iteration += 1) {
     if (deps.isCancelled()) return "cancelled";
     const remaining = deadline - now();
-    if (remaining <= 0) return goWinner();
-
-    const winnerDestination = deps.destination(winnerId);
-    if (!winnerDestination) return goWinner();
-    const winnerDuration = clampMove(
-      (distance(current, winnerDestination) / speed) * 1000,
-    );
-    if (remaining <= winnerDuration + FINAL_TOLERANCE_MS) {
-      return goWinner();
-    }
+    if (remaining <= reserve) return goWinners();
 
     const candidates = shuffled(
-      eligibleIds.filter((id) => id !== winnerId && id !== currentId),
+      eligibleIds.filter(
+        (id) => !winnerOrder.includes(id) && id !== currentId,
+      ),
       random,
     );
 
@@ -156,24 +203,21 @@ export async function runDraw(
     } | null = null;
 
     for (const id of candidates) {
-      const dest = deps.destination(id);
+      const dest = destinations.get(id) ?? deps.destination(id);
       if (!dest) continue;
       const pauseMs = Math.min(
         MAX_VISIT_PAUSE_MS,
         Math.max(MIN_VISIT_PAUSE_MS, randomPause()),
       );
       const travelMs = clampMove((distance(current, dest) / speed) * 1000);
-      const winnerReserve = clampMove(
-        (distance(dest, winnerDestination) / speed) * 1000,
-      );
-      const cost = travelMs + pauseMs + winnerReserve + FINAL_TOLERANCE_MS;
+      const cost = travelMs + pauseMs + winnerRouteFrom(dest);
       if (cost <= remaining) {
         chosen = { id, dest, pauseMs, durationMs: travelMs };
         break;
       }
     }
 
-    if (!chosen) return goWinner();
+    if (!chosen) return goWinners();
 
     deps.onWalking();
     await deps.moveTo(chosen.dest, chosen.durationMs);
@@ -185,7 +229,9 @@ export async function runDraw(
     await sleep(chosen.pauseMs);
     if (deps.isCancelled()) return "cancelled";
     deps.onVisitDeparted(chosen.id);
+
+    reserve = winnerRouteFrom(current);
   }
 
-  return goWinner();
+  return goWinners();
 }

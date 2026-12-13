@@ -1,5 +1,5 @@
 export interface ConfirmRequest {
-  kind: "clear" | "new-raffle" | "finish" | "load-demo";
+  kind: "clear" | "new-raffle" | "finish";
   title: string;
   message: string;
   confirmLabel: string;

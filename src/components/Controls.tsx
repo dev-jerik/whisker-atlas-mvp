@@ -7,6 +7,7 @@ interface ControlsProps {
   session: RaffleSession;
   canManage: boolean;
   canChangeMode: boolean;
+  canChangeCount: boolean;
   bulkDraft: string;
   bulkDirty: boolean;
   error: string | null;
@@ -18,23 +19,20 @@ interface ControlsProps {
   onAdd: (name: string) => string | null;
   onEdit: (id: string, name: string) => string | null;
   onRemove: (id: string) => void;
-  onLoadDemo: () => void;
   onClear: () => void;
   onStart: () => void;
   onNewRaffle: () => void;
   onDurationChange: (ms: number) => void;
   onWinnerHandlingChange: (mode: WinnerHandlingMode) => void;
+  onWinnerCountChange: (count: number) => void;
   menuOpen: boolean;
-}
-
-function modeLabel(mode: RaffleSession["mode"]): string {
-  return mode === "demo" ? "Demo Mode" : "Actual Mode";
 }
 
 export function Controls({
   session,
   canManage,
   canChangeMode,
+  canChangeCount,
   bulkDraft,
   bulkDirty,
   error,
@@ -46,24 +44,27 @@ export function Controls({
   onAdd,
   onEdit,
   onRemove,
-  onLoadDemo,
   onClear,
   onStart,
   onNewRaffle,
   onDurationChange,
   onWinnerHandlingChange,
+  onWinnerCountChange,
   menuOpen,
 }: ControlsProps) {
+  const maxWinners = Math.max(1, session.eligibleIds.length);
   const canStart =
     session.state === "READY" &&
     !bulkDirty &&
     !tooMany &&
-    session.eligibleIds.length > 0;
+    session.eligibleIds.length > 0 &&
+    session.winnerCount >= 1 &&
+    session.winnerCount <= maxWinners;
 
   const modeHint =
     session.winnerHandling === "keep"
       ? "Second chance: winners stay in the pool and can win again. Use Finish Raffle to end the session."
-      : "One win per participant: the winner's coupon is removed after Next Draw.";
+      : "One win per participant: the winners' coupons are removed after Next Draw.";
 
   const historyNoun = session.winnerHandling === "keep" ? "win" : "winner";
   const historyLabel = `${session.winnerHistory.length} ${
@@ -76,9 +77,7 @@ export function Controls({
         <aside className="controls" aria-label="Raffle controls">
           <div className="panel">
             <div className="panel__head">
-              <span className={`pill pill--${session.mode}`}>
-                {modeLabel(session.mode)}
-              </span>
+              <span className="pill pill--count">Default entries</span>
               <span className="muted">
                 {session.state === "SETUP"
                   ? `${session.participants.length} in list`
@@ -115,6 +114,48 @@ export function Controls({
                 />
               </details>
             )}
+
+            <label className="field">
+              <span className="field__label">Winners per draw</span>
+              <div className="winner-count">
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  aria-label="Fewer winners"
+                  onClick={() => onWinnerCountChange(session.winnerCount - 1)}
+                  disabled={!canChangeCount || session.winnerCount <= 1}
+                >
+                  −
+                </button>
+                <input
+                  className="winner-count__input"
+                  type="number"
+                  min={1}
+                  max={maxWinners}
+                  value={session.winnerCount}
+                  disabled={!canChangeCount}
+                  aria-label="Winners per draw"
+                  onChange={(event) =>
+                    onWinnerCountChange(Number(event.target.value))
+                  }
+                />
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  aria-label="More winners"
+                  onClick={() => onWinnerCountChange(session.winnerCount + 1)}
+                  disabled={
+                    !canChangeCount || session.winnerCount >= maxWinners
+                  }
+                >
+                  +
+                </button>
+              </div>
+              <span className="hint">
+                {maxWinners} eligible · maximum {maxWinners}. Locked once a
+                draw starts.
+              </span>
+            </label>
 
             <fieldset className="mode-field">
               <legend>Winner-handling mode</legend>
@@ -178,9 +219,6 @@ export function Controls({
                   Clear entries
                 </button>
               )}
-              <button type="button" className="btn btn--ghost" onClick={onLoadDemo}>
-                Load demo
-              </button>
             </div>
 
             {session.winnerHandling === "keep" &&
@@ -193,8 +231,8 @@ export function Controls({
               )}
 
             <p className="hint">
-              The winner is chosen before the cat moves. The cat&apos;s route is
-              only the reveal.
+              The winners are chosen before the cat moves. The cat&apos;s route
+              is only the reveal.
             </p>
           </div>
         </aside>

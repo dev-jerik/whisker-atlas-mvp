@@ -1,4 +1,4 @@
-export const SAMPLE_NAMES = [
+export const DEFAULT_NAMES = [
   "Alex",
   "Bianca",
   "Carlo",
@@ -13,10 +13,10 @@ export const SAMPLE_NAMES = [
   "Lina",
 ] as const;
 
-export const DEMO_TEXT = SAMPLE_NAMES.join("\n");
+export const DEFAULT_TEXT = DEFAULT_NAMES.join("\n");
 
 import type { Participant } from "./types";
 
-export function createDemoParticipants(): Participant[] {
-  return SAMPLE_NAMES.map((name, index) => ({ id: `demo-${index}`, name }));
+export function createDefaultParticipants(): Participant[] {
+  return DEFAULT_NAMES.map((name, index) => ({ id: `default-${index}`, name }));
 }
