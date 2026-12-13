@@ -35,15 +35,11 @@ export function WinnerBanner({
 
   const hint = completed
     ? finishedByUser
-      ? "Selection finished. Selection history is below."
-      : "Selection complete."
+      ? "Draw finished. History is below."
+      : "Draw complete."
     : "";
 
-  const label = completed
-    ? finishedByUser
-      ? "Selection finished"
-      : "Selection complete"
-    : "Congratulations";
+  const label = "Congratulations";
 
   return (
     <section
@@ -70,7 +66,7 @@ export function WinnerBanner({
                 className="btn btn--primary"
                 onClick={onNewRaffle}
               >
-                New Selection
+                Reset Draw
               </button>
             ) : (
               <>
@@ -87,7 +83,7 @@ export function WinnerBanner({
                     className="btn btn--ghost"
                     onClick={onFinishRaffle}
                   >
-                    Finish Selection
+                    Finish Draw
                   </button>
                 )}
               </>
@@ -96,10 +92,10 @@ export function WinnerBanner({
 
           <details className="banner__history">
             <summary>
-              Selection history ({winnerHistory.length})
+              History ({winnerHistory.length})
             </summary>
             {winnerHistory.length === 0 ? (
-              <p className="banner__history-empty">No selections yet.</p>
+              <p className="banner__history-empty">No picks yet.</p>
             ) : (
               <ol className="banner__history-list">
                 {winnerHistory.map((entry, index) => {
@@ -115,10 +111,10 @@ export function WinnerBanner({
                         {entry.participantName}
                       </span>
                       {currentWinnerIds.includes(entry.participantId) && (
-                        <span className="banner__current">Current</span>
+                        <span className="banner__current">This draw</span>
                       )}
                       {isRepeat && (
-                        <span className="banner__repeat">Repeat selection</span>
+                        <span className="banner__repeat">Repeat pick</span>
                       )}
                     </li>
                   );

@@ -437,7 +437,7 @@ export default function App() {
       title: "Clear all entries?",
       message: `This removes ${session.participants.length} entr${
         session.participants.length === 1 ? "y" : "ies"
-      } and resets the current draw and selection history. This cannot be undone.`,
+      } and resets the current draw and pick history. This cannot be undone.`,
       confirmLabel: "Clear entries",
     });
   }, [session.participants.length, session.winnerHistory.length]);
@@ -454,12 +454,12 @@ export default function App() {
     }
     setConfirm({
       kind: "new-raffle",
-      title: "Start a new selection?",
+      title: "Start a new draw?",
       message:
         session.state === "EXPLORING"
-          ? "This discards the current draw and selection history. Entries stay in the list."
-          : "This clears the selection history and resets progress. Entries stay in the list.",
-      confirmLabel: "New Selection",
+          ? "This discards the current draw and pick history. Entries stay in the list."
+          : "This clears the pick history and resets progress. Entries stay in the list.",
+      confirmLabel: "Reset Draw",
     });
   }, [session.state, session.winnerHistory.length]);
 
@@ -467,10 +467,10 @@ export default function App() {
     if (session.winnerHandling !== "keep" || session.currentWinnerIds.length === 0) return;
     setConfirm({
       kind: "finish",
-      title: "Finish this selection?",
+      title: "Finish this draw?",
       message:
-        "This ends the session and keeps the selection history. You can start a new selection afterward.",
-      confirmLabel: "Finish Selection",
+        "This ends the session and keeps the pick history. You can start a new draw afterward.",
+      confirmLabel: "Finish Draw",
     });
   }, [session.winnerHandling, session.currentWinnerIds]);
 
@@ -571,7 +571,7 @@ export default function App() {
     }
     if (session.eligibleIds.length === 0) return;
     if (session.winnerCount > session.eligibleIds.length) {
-      setError("Add more entries or reduce the number of selections.");
+      setError("Add more entries or reduce the number of picks.");
       return;
     }
     if (session.drawDurationMs < MIN_DRAW_MS) return;
@@ -582,7 +582,7 @@ export default function App() {
       session.winnerCount,
     );
     if (winners.length !== session.winnerCount) {
-      setError("Not enough eligible entries for that many selections.");
+      setError("Not enough eligible entries for that many picks.");
       return;
     }
 
@@ -803,7 +803,7 @@ export default function App() {
 
       <div className="stage">
         <div className="workspace">
-          <main className="playground" ref={playgroundRef} aria-label="Selection playground">
+          <main className="playground" ref={playgroundRef} aria-label="Draw playground">
             {tiles.map((tile) => {
               const participant = participantById.get(tile.id);
               if (!participant) return null;
@@ -853,7 +853,7 @@ export default function App() {
                   🐱
                 </span>
                 <h2>No entries yet</h2>
-                <p>Add names in the panel to start your selection.</p>
+                <p>Add names in the panel to start your draw.</p>
               </div>
             )}
           </main>
@@ -861,7 +861,7 @@ export default function App() {
           <Overlay
             active={showSetupPanel && menuOpen}
             onEscape={() => setMenuOpen(false)}
-            label="Selection controls"
+            label="Draw controls"
           >
             {showSetupPanel && menuOpen ? (
               <Controls
@@ -900,7 +900,7 @@ export default function App() {
 
         <Overlay
           active={announcing}
-          label="Selection announcement"
+          label="Draw announcement"
           background={
             session.state === "WINNER_FOUND" ||
             session.state === "WAITING_FOR_NEXT_DRAW" ? (
