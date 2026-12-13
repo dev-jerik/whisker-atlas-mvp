@@ -165,14 +165,6 @@ export default function App() {
         (entry) => entry.participantId === participant.id,
       ),
     );
-  const historyLabel = `${session.winnerHistory.length} ${
-    session.winnerHistory.length === 1 ? "selection" : "selections"
-  }`;
-  const showHistoryInTopbar =
-    session.state === "WINNER_FOUND" ||
-    session.state === "WAITING_FOR_NEXT_DRAW" ||
-    session.state === "COMPLETED";
-
   const previousWinnerIds = useMemo(
     () => getVisiblePreviousWinnerIds(session),
     [session],
@@ -806,14 +798,6 @@ export default function App() {
             {" "}
             in draw
           </span>
-          {showHistoryInTopbar && (
-            <>
-              <span className="stats__sep" aria-hidden="true">
-                ·
-              </span>
-              <span>{historyLabel}</span>
-            </>
-          )}
         </div>
       </header>
 
