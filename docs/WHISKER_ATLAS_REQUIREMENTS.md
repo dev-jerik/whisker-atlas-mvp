@@ -1,12 +1,12 @@
 # Whisker Atlas — Product Requirements Specification
 
-**Document status:** Finalized baseline for MVP + supplements (v1.6)
+**Document status:** Finalized baseline for MVP + supplements (v1.7)
 **Product:** Whisker Atlas  
 **Document type:** Functional and non-functional requirements  
-**Version:** 1.6
+**Version:** 1.7
 **Date:** 2026-12-13
 
-This version incorporates the earlier UI/UX, draw-timing, winner-handling, cat appearance/orientation, and overlay/background-focus supplements, plus the Next Draw auto-start and randomized starting-pulse revision. It also integrates the consolidated default-entry and winner-count requirements: predefined entries form one shared participant list with no demo mode, and a draw may select a configured number of winners that are announced simultaneously. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place. v1.5 adds session persistence across refresh (an active draw and its winner history resume with the same winners and remaining time) and menu access at any time, including a confirmed New Raffle/Reset during an active draw. v1.6 adds the generic pick/draw terminology and confetti announcement supplement; multiple winners are announced in a single banner, one per line.
+This version incorporates the earlier UI/UX, draw-timing, winner-handling, cat appearance/orientation, and overlay/background-focus supplements, plus the Next Draw auto-start and randomized starting-pulse revision. It also integrates the consolidated default-entry and winner-count requirements: predefined entries form one shared participant list with no demo mode, and a draw may select a configured number of winners that are announced simultaneously. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place. v1.5 adds session persistence across refresh (an active draw and its winner history resume with the same winners and remaining time) and menu access at any time, including a confirmed New Raffle/Reset during an active draw. v1.6 adds the generic pick/draw terminology and confetti announcement supplement; multiple winners are announced in a single banner, one per line. v1.7 adds the cat animation-timing and multiple-selection reveal-sequence supplement: a randomized announcement delay with the cat still pulsing for single selections, and a three-phase reveal (bounded random wander → randomized marking → single combined announcement with confetti) for multiple selections. These are adaptations of existing requirements: where the new behavior narrows or clarifies an existing rule, the adaptation and its basis are stated in section 16 and the traceability table.
 
 ---
 
@@ -210,7 +210,7 @@ There is no separate demo list, no demo-to-actual transition, and no mode indica
 
 **Winner-handling rule:** FR-072 applies only in Remove Winner mode. Keep Winner mode is an explicit second-chance mode (section 6.11): previous wins do not change eligibility or selection probability, and the same participant may win repeatedly. The session's single winner-handling setting determines which rule applies.
 
-**Multi-winner rule:** A draw selects the configured winner count before exploration, and all selected winners are fixed for the draw. The cat visits each selected winner before the single simultaneous announcement (section 6.14).
+**Multi-winner rule:** A draw selects the configured winner count before exploration, and all selected winners are fixed for the draw. The cat visits each selected winner before the single simultaneous announcement (section 6.14); for multiple selections, a bounded random wander precedes the marking route and selected entries are marked progressively on arrival (section 16).
 
 ### 6.7 Configurable draw duration
 
@@ -623,7 +623,7 @@ The application is not required to visit all coupons. The number of intermediate
 - Passing across or visually overlapping another coupon during travel is not a visit.
 - On arrival, update the current destination/visit state, start the destination coupon pulse, and begin the thinking pause.
 - On departure, stop the pulse and return the cat to walking state.
-- When the destination is a selected winner, continue to the next selected winner if any remain; after the last winner, do not resume exploration. Keep the cat on the final winner coupon until the user proceeds, and transition to the winner-found state once all selected winners have been visited.
+- When the destination is a selected winner, continue to the next selected winner if any remain; after the last winner, do not resume exploration. Keep the cat on the final winner coupon until the user proceeds, and transition to the winner-found state once all selected winners have been visited. For a multiple-selection draw, a bounded random wander precedes this winner route, and each winner is marked progressively on arrival before the final announcement (section 16).
 
 ## 9. Recommended application architecture
 
@@ -695,6 +695,7 @@ IDLE → PULSING → WALKING → THINKING
                     ↑              │
                     └──────────────┘
 
+PULSING → WANDERING → WALKING → THINKING   (multiple-selection reveal)
 WALKING → WINNER_IDLE (when the selected destination is the winner)
 ```
 
@@ -782,6 +783,13 @@ The MVP is acceptable when all of the following can be demonstrated:
 27. Refreshing during an active draw restores and resumes that draw with the same winners, eligible pool, and remaining time (or announces the same winners immediately if the deadline has passed), and preserves winner history; refreshing a waiting/completed state restores its banner and history. New Raffle/Reset starts a fresh session and does not restore the prior draw or history.
 28. The menu can be opened at any time, including during an active draw and in the completed state; during a draw it shows the locked/active state and offers a confirmed New Raffle/Reset that starts a fresh session.
 29. Confirming New Raffle/Reset mid-draw discards the current draw, winners, visits, and winner history, restores the full eligible pool, and returns the raffle to a fresh ready/setup state; cancelling leaves the active draw unchanged.
+30. For a single selection, the cat continues pulsing through the randomized announcement delay and the announcement appears only after it expires, with a smooth transition and confetti.
+31. For a multiple selection, the cat completes a bounded random wander that does not target or reveal any selected entry before visiting them.
+32. For a multiple selection, the cat visits and marks every selected entry in randomized order, marks each once, and keeps earlier markings visible.
+33. The multiple-selection final announcement appears only after all entries are marked, shows all of them together, and plays confetti once.
+34. Starting a new draw clears only the previous draw's visual markings; entry data, configuration, and winner history remain intact.
+35. Reset or interruption cancels pending reveal timers, and stale callbacks do not affect the new draw.
+36. Existing cat movement, body positioning, four-leg animations, selection mechanics, entry tracking, announcement, and confetti behavior remain unchanged outside the specified reveal sequence.
 
 ### Supplement scenarios
 
@@ -908,6 +916,18 @@ The MVP is acceptable when all of the following can be demonstrated:
 4. Confirm **New Raffle/Reset**: the current draw, winners, visits, and history are discarded; the raffle returns to `READY`/setup with the full eligible pool and a fresh draw number.
 5. Open the menu during `WINNER_FOUND`, `WAITING_FOR_NEXT_DRAW`, and `COMPLETED`; the menu remains accessible and offers the same reset path, while non-destructive actions do not change raffle state.
 
+#### Scenario O — Cat pulse timing and multiple-selection reveal
+
+1. A single-pick draw starts; the cat reaches the selected winner.
+2. The cat is still pulsing when a randomized 1.0–2.0s announcement delay begins; no announcement appears before it expires.
+3. When the delay expires, the cat transitions smoothly out of the pulse and the single announcement with confetti appears.
+4. A multi-pick draw selects all winners before exploration.
+5. The cat completes a bounded random wander inside the entry area without targeting, marking, or revealing any winner; no individual announcements appear.
+6. The cat then visits every winner in randomized order, marking each on arrival; earlier marks remain visible.
+7. After the last mark, the single announcement shows all winners together and confetti plays once.
+8. All markings remain visible; Next Draw or reset clears only the previous draw's markings and preserves entry data and winner history.
+9. Selection results and duplicate-prevention behavior are unchanged throughout.
+
 ## 11. Key implementation decisions
 
 | Topic | Final MVP decision |
@@ -919,7 +939,7 @@ The MVP is acceptable when all of the following can be demonstrated:
 | Visit duration | Random 0.8–2.0 seconds, constrained by remaining draw time. |
 | Revisits | Allowed; visits do not eliminate participants. |
 | Winner selection | Randomly selected before exploration and independent of cat movement. |
-| Winner presentation | Cat visits every selected winner; separate announcement banner displays all winners at once. |
+| Winner presentation | After a bounded random wander, the cat visits and marks every selected winner in randomized order; the separate announcement banner displays all winners at once once all are marked. |
 | Progression | Next Draw auto-starts the next draw; the user selects Next Draw. |
 | Winner removal | Global winner-handling mode: Remove Winner removes all winners from the draw from the eligible pool and playground after Next Draw; Keep Winner keeps the coupons and eligibility for repeat wins. |
 | Winner-handling mode | Selected once per raffle session during setup; default Remove Winner; locked after the first draw; a new raffle re-exposes the choice. |
@@ -1119,8 +1139,14 @@ The supplemental document is fully integrated into this specification. Its IDs a
 | UI-FR-001–005 | Generic selection terminology | New supplement §15 | New |
 | CONF-FR-001–006 | Confetti announcement | New supplement §15 | New |
 | CONF-NFR-001–004 | Confetti non-functional requirements | New supplement §15 | New |
+| CAT-ANIM-FR-001–006 | Single-selection pulse held through randomized announcement delay | CAT-ANIM-FR-001–006; adapts ANN-024/ANN-025 scope | New / adapted |
+| CAT-ANIM-FR-007–012 | Multiple-selection random wander before marking | CAT-ANIM-FR-007–012 | New |
+| CAT-ANIM-FR-013–021 | Randomized marking, marking retention, and final combined announcement | CAT-ANIM-FR-013–021; adapts FR-070, FR-071, ANN-003, ANN-004, NFR-053 | New / adapted |
+| CAT-ANIM-FR-022–026 | Selection integrity, new-draw marking reset, and reuse of existing tracking | CAT-ANIM-FR-022–026; adapts FR-080, FR-081, FR-115 | New / adapted |
 
 **Supersession summary:** FR-072, NFR-017, FR-084, ANN-013, ANN-014, ANN-017, ANN-018, and ANN-020 are modified to be winner-handling-mode conditional. Keep Winner mode is an explicit second-chance exception to the former one-win-per-participant rule; Remove Winner mode retains it. FR-034 and FR-035 are superseded by CAT-041–045: the cat's body stays side-facing or three-quarter and its face stays front-facing; the whole sprite is not rotated to follow travel direction. ANN-007 and the winner-banner-outside-the-playground guidance in section 5 are modified for the winner announcement state, which is a modal overlay over a blurred/dimmed playground while waiting; the playground no longer resizes for that state. ANN-012, ANN-015, and ANN-021 are changed so Next Draw applies winner handling and automatically starts the next draw; ANN-016, TIME-011, and FR-086 are changed so the next draw uses the currently configured duration and per-draw selection between draws is no longer available. ANN-024/ANN-025 and NFR-065/NFR-066 are new. ENTRY-FR-001 through ENTRY-FR-007 replace FR-057–FR-069 and remove Demo Mode/Actual Mode; ENTRY-FR-007 supersedes the no-erase clause in FR-090. DRAW-FR-001 through DRAW-FR-010 amend FR-070, FR-071, FR-075, FR-083, FR-084, FR-095, FR-099, FR-101, FR-104, FR-102, FR-103, FR-110, ANN-006, ANN-011, ANN-013, ANN-014, ANN-018, ANN-021, ANN-022, ANN-023, TIME-007, TIME-012, TIME-014, NFR-061, and NFR-064, and add the multi-winner draw behavior in section 6.14. All other original requirements remain in effect unless this document explicitly supersedes them. v1.5 modifies FR-089 to make the menu available at all times while locking editable setup fields mid-draw, adds FR-114–FR-116 for always-available menu access, confirmed mid-draw New Raffle/Reset, and refresh resume of an active draw/history, and modifies NFR-031/NFR-032 to persist and restore the active draw, deadline, and winner history. The former behavior that an active draw or winner history is not restored is superseded by FR-116/NFR-032; New Raffle/Reset or clearing/replacing the participant list remains the only trigger that discards them. AC-27–AC-29 and Scenarios M–N cover these behaviors.
+
+**v1.7 adaptation summary:** v1.7 adds section 16 for cat animation timing and the multiple-selection reveal sequence. Single selections hold the cat's pulse through a randomized 1.0–2.0s announcement delay after the cat reaches the winner, then announce once with confetti. Multiple selections use a bounded reveal-free wander (3–5 waypoints, or 2–3 when the draw budget is tight), then a randomized visit/mark route in which every selected entry is marked once on arrival and earlier marks remain, followed by one combined announcement and confetti. These adapt FR-046–FR-051, FR-070, FR-071, FR-077, FR-078, FR-080, FR-081, FR-115, ANN-003, ANN-004, ANN-024/ANN-025, TIME-007, TIME-014, and NFR-053; unchanged parts of those requirements remain in effect. AC-30–AC-36 and Scenario O cover these behaviors.
 
 ## 15. Supplement: Generic Pick and Draw Terminology and Confetti Announcement
 
@@ -1231,3 +1257,173 @@ The announcement uses a celebratory label, "Congratulations", for impact; counts
 - Ensure the confetti animation works with the existing announcement system.
 - Follow the project's existing animation and styling conventions.
 - Do not introduce unrelated visual or functional changes.
+
+## 16. Supplement: Cat Animation Timing and Multiple-Selection Reveal Sequence
+
+This supplement targets two behavior corrections in the existing draw/reveal flow:
+
+- **Single selection:** the cat's pulsing must continue through a randomized announcement delay before the selected entry is announced.
+- **Multiple selection:** the reveal must run as three phases — a bounded random wander, a randomized visit/mark phase in which every selected entry is marked, and one final combined announcement with confetti.
+
+It is a targeted behavior correction, not a redesign. It adapts the existing selection, cat-movement, visit, tracking, announcement, and confetti requirements rather than replacing them. Where this supplement narrows or clarifies an existing rule, the adaptation is stated in section 16.6 and the unchanged parts of that requirement remain in effect. Only the existing draw/reveal logic and the visual states needed for these sequences should change.
+
+### 16.1 Design decisions
+
+These decisions preserve suspense and challenge while keeping the existing mechanics:
+
+- **Multiple winners:** one combined announcement at the end. Playground marks appear progressively during the visit/mark phase, not during the initial wander. The wander is reveal-free and target-free; marking begins only after it ends.
+- **Single winner:** after the cat reaches the winner, a short randomized 1.0–2.0s pause with the cat still pulsing, then a smooth transition into the announcement and confetti. The delay is cosmetic, sits outside the draw deadline, and cannot change the winner or the draw result.
+- **Wander length:** 3–5 randomized waypoints, reduced to 2–3 when the remaining draw budget cannot cover the route plus the reserved winner route (TIME-007/TIME-014). This keeps longer draws feeling exploratory and protects short draws.
+- **Route after wander:** selected winners only, in randomized order, with no intermediate non-winner stops. The wander provides the exploration; the marking route provides the payoff and keeps the progressive reveal clear.
+
+New requirements use the next available IDs in the `CAT-ANIM` series.
+
+### 16.2 Definitions
+
+- **Pulse state** — the cat's standing pulse animation. It is cosmetic and is distinct from a coupon's visit pulse in FR-046–FR-048.
+- **Announcement delay** — the randomized waiting period after a single selection is complete and before its announcement.
+- **Wandering phase** — the first phase of a multiple-selection reveal, in which the cat moves around the entry area without targeting any preselected entry and without marking or revealing any selected entry.
+- **Marking** — the existing selected-entry visual treatment applied when the cat arrives at a selected entry during the visit/mark phase. Marking is not a visit to a non-selected coupon and is not a winner determination.
+- **Marked set** — the selected entries marked during the current draw. It is separate from visited coupons, winners, and previous winners (FR-078).
+- **Final announcement** — the single combined announcement shown after every selected entry has been marked.
+
+### 16.3 Single-selection sequence
+
+The single-selection outcome is unchanged: one selected entry is announced once, with confetti. This supplement governs the timing between the cat reaching the winner and that announcement.
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CAT-ANIM-FR-001 | Must | When a single entry is selected, the cat must not stop, pause, or reset its pulsing animation when the selection process finishes. The pulse must continue until the announcement delay expires. |
+| CAT-ANIM-FR-002 | Must | After the cat reaches the single selected winner, the application must generate or use a randomized announcement delay of 1.0–2.0 seconds. The selected entry must be fixed before the delay begins. |
+| CAT-ANIM-FR-003 | Must | The cat must remain in its pulsing state for the entire announcement delay. The delay must be cosmetic and must not affect winner selection, eligibility, visit choices, duplicate prevention, or the draw deadline. |
+| CAT-ANIM-FR-004 | Must | When the delay expires, the cat must smoothly transition out of the pulsing state into the appropriate next animation state, without an abrupt stop, freeze, or visual jump. |
+| CAT-ANIM-FR-005 | Must | The single-entry announcement must appear only after the delay has expired, and confetti must play alongside that announcement. |
+| CAT-ANIM-FR-006 | Must | Pulsing during the announcement delay is cosmetic. It must not create a visit, mark the coupon, change eligibility, or alter the selection result. |
+
+The existing starting pulse at draw start (ANN-024/ANN-025) is separate and unchanged; it occurs before exploration, not after the winner is reached.
+
+**Reduced motion:** when reduced motion is active, the announcement delay and standing pulse should be minimized or omitted while the announcement remains clear, consistent with NFR-006, NFR-065, and NFR-066.
+
+### 16.4 Multiple-selection sequence — three phases
+
+When a draw selects more than one entry, the existing outcome is preserved: one combined announcement of all selected entries, with confetti, after the cat has visited all of them. This supplement adds the phases and ordering that produce that outcome.
+
+**Phase 1 — Random wandering**
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CAT-ANIM-FR-007 | Must | Before any preselected entry is visited or marked, the cat must enter a randomized wandering phase. |
+| CAT-ANIM-FR-008 | Must | Wandering destinations must be generated independently of the preselected entry locations. The cat must not target, follow, or move directly toward any preselected entry during this phase. |
+| CAT-ANIM-FR-009 | Must | The cat must move naturally and unpredictably within the designated entry/playground area, using the existing movement and four-leg animation mechanisms. It must not teleport, make abrupt position changes, or leave the area. |
+| CAT-ANIM-FR-010 | Must | Selected entries must not be visually revealed, marked, or otherwise highlighted during the wandering phase, and no individual selected-entry announcement may appear. |
+| CAT-ANIM-FR-011 | Must | The wandering phase must use a bounded randomized route of 3–5 waypoints, reduced to 2–3 when the remaining draw budget cannot cover the route plus the reserved winner route. It must complete before the visit/mark phase begins and must not jeopardize reaching every selected winner within the draw duration. |
+| CAT-ANIM-FR-012 | Must | The cat must transition smoothly from wandering into the visit/mark route, without an abrupt stop, teleport, or visual jump. |
+
+**Phase 2 — Randomized visit and mark**
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CAT-ANIM-FR-013 | Must | After wandering, the cat must visit every preselected entry in a randomized order that is independent of the original selection order. |
+| CAT-ANIM-FR-014 | Must | Each preselected entry must be visibly marked when the cat reaches or visits it, using the existing selected-entry visual treatment. Marking must occur on arrival, not when the cat passes over the entry. |
+| CAT-ANIM-FR-015 | Must | Each selected entry must be marked exactly once per draw. Duplicate-prevention rules and selection results must remain unchanged. |
+| CAT-ANIM-FR-016 | Must | Previously marked entries must remain marked while the cat visits the remaining selected entries, and all markings must remain visible after the final announcement. |
+| CAT-ANIM-FR-017 | Must | No individual selected-entry announcement may appear during the wandering or visit/mark phases. Only the final combined announcement may display selected entries. |
+| CAT-ANIM-FR-018 | Must | The cat must transition smoothly from the final marked entry into the announcement state, without an abrupt stop, freeze, or visual jump. |
+
+**Phase 3 — Final reveal**
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CAT-ANIM-FR-019 | Must | The final announcement must appear only after every selected entry has been visited and marked. |
+| CAT-ANIM-FR-020 | Must | The final announcement must display all selected entries together in the existing announcement area and visual design, and must trigger confetti once alongside it. |
+| CAT-ANIM-FR-021 | Must | All markings must remain visible after the final announcement, and the cat must remain on the final marked entry until the user proceeds or the raffle resets, consistent with FR-070. |
+
+### 16.5 Selection integrity, reset, and reuse
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CAT-ANIM-FR-022 | Must | All selected entries must be determined and stored before any animation, wandering, marking, or announcement begins. Animation and movement must never change the selected entries, eligibility, or duplicate-prevention results. |
+| CAT-ANIM-FR-023 | Must | Wandering destinations and the visiting order must not use preselected entry locations as selection inputs; randomization must not affect selection results. |
+| CAT-ANIM-FR-024 | Must | When a new draw begins, the application must clear only the previous draw's visual selection markings and return those entries to their normal appearance. It must not clear or alter entry data, configuration, winner history, or unrelated tracking mechanisms. |
+| CAT-ANIM-FR-025 | Must | Reset or interruption must cancel pending wandering, marking, announcement, and confetti timers and callbacks. Stale callbacks must not change the state of a new draw or raffle. |
+| CAT-ANIM-FR-026 | Must | The existing selected-entry visual treatment and entry-tracking mechanisms must be reused. No separate tracking system or duplicate announcement component may be introduced. |
+
+### 16.6 Adaptations to existing requirements
+
+| Existing requirement | Adaptation introduced by this supplement | What remains unchanged |
+|---|---|---|
+| FR-046–FR-048 (coupon pulse only while the cat sits; pulse stops on departure; revisit reactivates it) | The cat's standing pulse during the announcement delay or wander is a separate cosmetic cat animation, not a coupon pulse or a visit. | Coupon pulse behavior, including stopping on departure and reactivating on revisit, is unchanged. |
+| FR-070 (cat stops on each selected winner in turn and remains on the final one until the user proceeds) | Applied to the visit/mark phase after wandering: the cat stops on each selected entry in randomized order and remains on the final marked entry until the user proceeds or resets. | Stop-on-arrival and final-hold behavior are unchanged. |
+| FR-071 and ANN-003 (no announcement before the cat reaches all selected winners) | Adapted: no announcement before the cat has visited and marked all selected entries. The final announcement is gated on completion of the visit/mark phase, not on the start of exploration. | The single combined announcement and the all-winners-together rule are unchanged. |
+| ANN-004 (banner prominently displays the winner's name) | Adapted for multiple selections: the banner displays all selected entries together, one per line, using the existing banner design. | Existing banner visual design and announcement area are unchanged. |
+| NFR-053 (winner not revealed before the cat reaches the winning coupons; highlighting gated on the post-arrival state) | Adapted: the gate is per-coupon arrival. A winner may receive its existing selected-entry mark when the cat reaches that specific coupon, but must not be revealed or marked before that arrival. The final announcement remains gated on all arrivals. | No pre-arrival reveal; the previous-winner marker still excludes current winners; the final announcement waits for all selected entries. |
+| FR-077 (cat states IDLE, PULSING, WALKING, THINKING, WINNER_IDLE) | Add WANDERING as an explicit cat state used only for the pre-marking phase. PULSING remains for the starting pulse and the single-selection announcement delay. | Existing states and transitions are otherwise unchanged. |
+| FR-078 (distinguish eligible, visited, current destination, selected winners, and previous winners) | Add "marked this draw" as a distinct state/set from visited, winner, and previous winner. Marking is not a visit. | Existing distinctions remain. |
+| TIME-007 and TIME-014 (cat reaches every winner within the duration; reserve time for the final route) | Adapted: the time budget must cover the wandering phase, the randomized visit/mark route, and the final route/reservation. The wander must be bounded so all selected winners are still reached within the configured duration plus the existing small tolerance. | Deadline, duration options, and the no-countdown rules are unchanged. |
+| FR-080, FR-081, and FR-115 (reset/interrupt cancels timers and stale callbacks; reset discards draw, winners, visits, and history) | Adapted: reset or a new draw must also clear only the current draw's visual markings and must cancel wander/mark/announcement timers. | Existing reset, persistence, and history rules are unchanged. |
+| ANN-024/ANN-025 (starting pulse at draw start) | Unchanged and scoped to the starting pulse before exploration. The post-arrival announcement delay is a separate pulse period defined by CAT-ANIM-FR-001–006. | Starting-pulse behavior is unchanged. |
+| FR-043–FR-051 (visits, visit recording, destination pulse, visit history) | Wandering movements are not visits and create no visit records. Marking a selected entry is not a visit record; it is the existing selected-entry visual treatment. | Visit definition, recording, and eligibility rules are unchanged. |
+| CONF-FR-001–CONF-FR-006 (confetti with the announcement) | Unchanged: one confetti playback with the single final announcement, not per entry and not during wander or marking. | Confetti behavior is unchanged. |
+
+### 16.7 Acceptance criteria
+
+**Single selection**
+
+- The cat does not stop pulsing when the selection process finishes.
+- The cat continues pulsing throughout the entire randomized announcement delay after it reaches the winner.
+- The announcement does not appear before the delay expires.
+- The cat transitions smoothly out of the pulsing animation, with no freeze, abrupt stop, or visual jump.
+- The selected entry is determined and fixed before the delay begins, and the delay does not change it.
+- Confetti plays when the selected entry is announced.
+- Pulsing during the delay creates no visit, marking, eligibility, or selection-result change.
+
+**Multiple selection — wandering**
+
+- All selected entries are determined before the cat begins wandering.
+- The cat enters a bounded randomized wandering phase of 3–5 waypoints, or 2–3 when the draw budget is tight.
+- Initial wandering destinations are independent of the selected-entry locations.
+- The cat does not directly target, follow, or move toward preselected entries during wandering.
+- Wandering movement appears natural and unpredictable and stays within the designated entry area.
+- Selected entries are not visually revealed, marked, or highlighted during wandering.
+- No teleportation, abrupt position changes, or unnatural movement occurs.
+- The wandering phase completes before visit/mark begins, and all selected winners remain reachable within the draw duration.
+
+**Multiple selection — visit and mark**
+
+- The cat begins visiting selected entries only after wandering finishes.
+- Selected entries are visited in randomized order, independent of the original selection order, with no intermediate non-winner stops.
+- Every selected entry is visited and marked.
+- Each entry is marked only once per draw.
+- Previous markings remain visible while the cat visits other selected entries.
+- No individual announcements appear during the visit/mark sequence.
+- Wandering and marking do not change the selection results or duplicate-prevention behavior.
+
+**Multiple selection — final announcement**
+
+- The final announcement appears only after all selected entries are marked.
+- All selected entries appear together in the existing announcement.
+- Confetti plays alongside the final announcement, once.
+- All selection markings remain visible after the announcement.
+
+**New draw and reset**
+
+- Starting a new draw clears previous visual selection markings only.
+- Previously marked entries return to their normal visual appearance.
+- Existing entry data, configuration, winner history, and unrelated tracking remain intact.
+- Existing selection and duplicate-prevention behavior remains unchanged.
+- Reset or interruption cancels pending timers, and stale callbacks do not affect the new draw.
+
+**Existing functionality**
+
+- Existing cat movement, body positioning, four-leg animations, selection mechanics, entry tracking, announcement, and confetti behavior remain unchanged outside the specified reveal sequence.
+
+### 16.8 Integration and implementation notes
+
+- Inspect the existing cat state machine, draw controller, reveal gating, and announcement trigger before changing timing.
+- Keep selection determination separate from animation and announcement timing; the selected entries are already fixed before the cat moves.
+- Reuse the existing pulse animation, movement and four-leg animations, announcement component, confetti, and entry-tracking mechanisms.
+- Single selection: after the cat reaches the winner, run the 1.0–2.0s randomized delay with the pulse still active, then transition to the existing idle/winner state and fire the existing announcement and confetti once.
+- Multiple selection: add a bounded wander route with destinations sampled independently of winner coordinates, then a shuffled visit/mark route over the selected entries; mark on arrival; fire the existing announcement and confetti once after the last mark.
+- Represent markings as a visual set for the current draw, not a new persistence or tracking system; clear it at the start of a new draw and on reset.
+- Coordinate all timers with the draw deadline, bound the wander phase, and preserve the TIME-007/TIME-014 final-route reservation. Clean up on reset/interrupt and guard stale callbacks.
+- Do not refactor selection, movement, body orientation, leg animation, or announcement/confetti behavior beyond the sequencing needed for this supplement.
