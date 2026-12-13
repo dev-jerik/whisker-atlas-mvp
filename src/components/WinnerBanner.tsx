@@ -1,16 +1,12 @@
 import type {
   Participant,
   RaffleState,
-  WinnerHandlingMode,
   WinnerRecord,
 } from "../types";
 
 interface WinnerBannerProps {
   state: RaffleState;
   winners: Participant[];
-  remaining: number;
-  participantCount: number;
-  winnerHandling: WinnerHandlingMode;
   winnerHistory: WinnerRecord[];
   currentWinnerIds: string[];
   finishedByUser: boolean;
@@ -23,9 +19,6 @@ interface WinnerBannerProps {
 export function WinnerBanner({
   state,
   winners,
-  remaining,
-  participantCount,
-  winnerHandling,
   winnerHistory,
   currentWinnerIds,
   finishedByUser,
@@ -44,9 +37,7 @@ export function WinnerBanner({
     ? finishedByUser
       ? "Selection finished. Selection history is below."
       : "Selection complete."
-    : winnerHandling === "keep"
-      ? `${participantCount} entr${participantCount === 1 ? "y" : "ies"} remain eligible`
-      : `${remaining} entr${remaining === 1 ? "y" : "ies"} still in the draw`;
+    : "";
 
   const label = completed
     ? finishedByUser
@@ -69,7 +60,7 @@ export function WinnerBanner({
                 <span key={winner.id}>{winner.name}</span>
               ))}
             </strong>
-            <span className="banner__hint">{hint}</span>
+            {hint && <span className="banner__hint">{hint}</span>}
           </div>
 
           <div className="banner__actions">

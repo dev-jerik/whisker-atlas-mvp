@@ -748,10 +748,6 @@ export default function App() {
     (session.state === "WINNER_FOUND" ||
       session.state === "WAITING_FOR_NEXT_DRAW") &&
     session.currentWinnerIds.length > 0;
-  const bannerRemaining =
-    session.winnerHandling === "keep"
-      ? session.participants.length
-      : Math.max(0, session.eligibleIds.length);
 
   const catClassName = [
     "cat",
@@ -927,9 +923,6 @@ export default function App() {
           <WinnerBanner
             state={session.state}
             winners={bannerWinners}
-            remaining={bannerRemaining}
-            participantCount={session.participants.length}
-            winnerHandling={session.winnerHandling}
             winnerHistory={session.winnerHistory}
             currentWinnerIds={session.currentWinnerIds}
             finishedByUser={session.finishedByUser}
