@@ -1144,7 +1144,7 @@ For user-facing wording, this supplement supersedes raffle-specific terms used i
 |---|---|---|
 | Participant / Participants | Entry / Entries | Includes field labels, empty states, helper text, and aria-labels. |
 | Add Participant / Remove Participant | Add Entry / Remove Entry | Includes buttons, menu items, and confirmation prompts. |
-| Selected Winner / Winners | Selected Entry / Selected Entries | Includes the announcement label and history entries. |
+| Selected Winner / Winners | Congratulations (announcement); Selected Entry/Entries (generic references) | Celebratory announcement label; history stays neutral. |
 | Winner history | Selection history | Includes the panel title, empty state, and count label. |
 | Winners per draw | Number of Selections | Includes the field label, aria-label, and +/- labels. |
 | Remove Winner / Keep Winner | Remove after draw / Keep after draw | Approved; preserves the two-mode behavior. |
@@ -1152,6 +1152,8 @@ For user-facing wording, this supplement supersedes raffle-specific terms used i
 | Raffle controls / Raffle playground / Winner announcement | Selection controls / Selection playground / Selection announcement | Proposed; includes accessibility labels. |
 
 "Coupon" remains the visual card name; it describes the visual element, not a selection status or role.
+
+The announcement uses a celebratory label, "Congratulations", for impact; "Selected Entry/Entries" remains the generic term in the requirement and other neutral references.
 
 ### 15.2 Confetti announcement
 

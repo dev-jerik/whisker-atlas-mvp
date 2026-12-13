@@ -52,9 +52,7 @@ export function WinnerBanner({
     ? finishedByUser
       ? "Selection finished"
       : "Selection complete"
-    : winners.length === 1
-      ? "Selected Entry"
-      : "Selected Entries";
+    : "Congratulations";
 
   return (
     <section
