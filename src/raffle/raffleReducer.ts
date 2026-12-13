@@ -249,13 +249,10 @@ export function raffleReducer(
     }
 
     case "NEW_RAFFLE": {
-      // Allowed after a draw has produced a winner, or after completion.
-      // Returns to READY with participants kept so the user can choose the
-      // winner-handling mode again. The winner count persists.
-      if (session.state === "EXPLORING") return session;
-      if (session.state !== "COMPLETED" && session.winnerHistory.length === 0) {
-        return session;
-      }
+      // Explicit new-raffle actions are allowed from any state, including
+      // mid-draw, and discard the current draw/history. Participants stay in
+      // the list; the winner count persists. The winner handling resets so the
+      // user can choose again in the new session.
       return {
         ...session,
         eligibleIds: session.participants.map((participant) => participant.id),

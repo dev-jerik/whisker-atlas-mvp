@@ -34,6 +34,7 @@ import {
   MIN_VISIT_PAUSE_MS,
   runDraw,
 } from "../src/raffle/drawController.ts";
+import { remainingDrawTime, resumeRemainingMs } from "../src/raffle/timing.ts";
 import {
   CAT_HEIGHT,
   CAT_WIDTH,
@@ -43,7 +44,7 @@ import {
 } from "../src/layout/couponLayout.ts";
 import { isCouponWinner, isWinnerRevealed } from "../src/raffle/reveal.ts";
 import { filterTiles, scaleTiles } from "../src/layout/stableLayout.ts";
-import { STORAGE_KEY, loadSetup, normalizeSetup, saveSetup } from "../src/storage.ts";
+import { STORAGE_KEY, loadSession, loadSetup, normalizeSession, normalizeSetup, saveSession, saveSetup } from "../src/storage.ts";
 
 const people = (names) =>
   names.map((name, index) => ({ id: `p${index}`, name }));
@@ -885,6 +886,26 @@ test("reducer: Finish Raffle is only available in Keep Winner mode", () => {
   assert.equal(raffleReducer(found, { type: "FINISH_RAFFLE" }), found);
 });
 
+test("reducer: New Raffle is allowed mid-draw and clears history/progress", () => {
+  const session = createSession(five, 30000, "keep", 2);
+  const started = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerIds: ["p0", "p1"],
+    durationMs: 15000,
+    startedAt: 0,
+  });
+  assert.equal(started.state, "EXPLORING");
+
+  const fresh = raffleReducer(started, { type: "NEW_RAFFLE" });
+  assert.equal(fresh.state, "READY");
+  assert.deepEqual(fresh.eligibleIds, ["p0", "p1", "p2", "p3", "p4"]);
+  assert.deepEqual(fresh.winnerHistory, []);
+  assert.deepEqual(fresh.currentWinnerIds, []);
+  assert.equal(fresh.winnerCount, 2);
+  assert.equal(fresh.winnerHandling, "remove");
+  assert.equal(fresh.drawNumber, 0);
+});
+
 test("winner history helpers: dedupe by draw + participant and track previous winners", () => {
   const participants = people(["Alice", "Bob"]);
   const alice = participants[0];
@@ -1319,4 +1340,141 @@ test("storage: invalid settings fall back to safe defaults", () => {
   assert.equal(normalized.winnerCount, 1);
   assert.equal(normalized.winnerHandling, "remove");
   assert.equal(normalized.drawDurationMs, 30000);
+});
+
+test("storage: round-trips a full session including an active draw", () => {
+  const storage = memoryStorage();
+  const session = {
+    state: "EXPLORING",
+    catState: "WALKING",
+    winnerCount: 2,
+    winnerHandling: "remove",
+    participants: [
+      { id: "a", name: "Alice" },
+      { id: "b", name: "Bob" },
+      { id: "c", name: "Carol" },
+    ],
+    eligibleIds: ["a", "b", "c"],
+    winnerHistory: [
+      {
+        drawNumber: 1,
+        participantId: "a",
+        participantName: "Alice",
+        mode: "remove",
+      },
+    ],
+    visitedIds: ["b"],
+    currentWinnerIds: ["b", "c"],
+    currentDestinationId: "c",
+    drawDurationMs: 30000,
+    drawNumber: 2,
+    drawId: 2,
+    drawStartedAt: 1000,
+    drawDeadline: 31000,
+    finishedByUser: false,
+  };
+
+  saveSession(session, storage);
+  const loaded = loadSession(storage);
+  assert.ok(loaded);
+  assert.equal(loaded.state, "EXPLORING");
+  assert.deepEqual(loaded.currentWinnerIds, ["b", "c"]);
+  assert.deepEqual(loaded.winnerHistory, session.winnerHistory);
+  assert.equal(loaded.drawDeadline, 31000);
+  assert.deepEqual(loaded.visitedIds, ["b"]);
+});
+
+test("storage: READY restores history but clears transient draw fields", () => {
+  const storage = memoryStorage();
+  const session = {
+    state: "READY",
+    catState: "IDLE",
+    winnerCount: 2,
+    winnerHandling: "remove",
+    participants: [
+      { id: "a", name: "Alice" },
+      { id: "b", name: "Bob" },
+      { id: "c", name: "Carol" },
+    ],
+    eligibleIds: ["b", "c"],
+    winnerHistory: [
+      {
+        drawNumber: 1,
+        participantId: "a",
+        participantName: "Alice",
+        mode: "remove",
+      },
+    ],
+    visitedIds: ["b"],
+    currentWinnerIds: ["b", "c"],
+    currentDestinationId: "c",
+    drawDurationMs: 30000,
+    drawNumber: 1,
+    drawId: 2,
+    drawStartedAt: 1000,
+    drawDeadline: 31000,
+    finishedByUser: false,
+  };
+
+  saveSession(session, storage);
+  const loaded = loadSession(storage);
+  assert.ok(loaded);
+  assert.equal(loaded.state, "READY");
+  assert.deepEqual(loaded.currentWinnerIds, []);
+  assert.equal(loaded.drawDeadline, null);
+  assert.deepEqual(loaded.visitedIds, []);
+  assert.equal(loaded.winnerHistory.length, 1);
+  assert.deepEqual(loaded.eligibleIds, ["b", "c"]);
+});
+
+test("storage: corrupt session history falls back to null", () => {
+  const storage = memoryStorage();
+  const session = {
+    state: "EXPLORING",
+    catState: "IDLE",
+    winnerCount: 1,
+    winnerHandling: "remove",
+    participants: [{ id: "a", name: "Alice" }],
+    eligibleIds: ["a"],
+    winnerHistory: [
+      {
+        drawNumber: 0,
+        participantId: "a",
+        participantName: "Alice",
+        mode: "remove",
+      },
+    ],
+    visitedIds: [],
+    currentWinnerIds: ["a"],
+    currentDestinationId: "a",
+    drawDurationMs: 30000,
+    drawNumber: 1,
+    drawId: 1,
+    drawStartedAt: 0,
+    drawDeadline: 30000,
+    finishedByUser: false,
+  };
+
+  assert.equal(normalizeSession(session), null);
+  saveSession(session, storage);
+  assert.equal(loadSession(storage), null);
+});
+
+test("timing: draw deadlines are wall-clock and resume correctly", () => {
+  assert.equal(remainingDrawTime(1000, 400), 600);
+  assert.equal(remainingDrawTime(1000, 1000), 0);
+  assert.equal(remainingDrawTime(1000, 1200), -200);
+  assert.equal(remainingDrawTime(null, 0), 0);
+  assert.equal(
+    resumeRemainingMs({ drawDeadline: null, drawDurationMs: 15000 }, 0),
+    15000,
+  );
+  assert.equal(
+    resumeRemainingMs({ drawDeadline: 2000, drawDurationMs: 15000 }, 1200),
+    800,
+  );
+  assert.equal(
+    resumeRemainingMs({ drawDeadline: 1000, drawDurationMs: 15000 }, 1200),
+    -200,
+  );
 });

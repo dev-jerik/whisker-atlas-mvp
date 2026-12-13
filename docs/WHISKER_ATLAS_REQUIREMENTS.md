@@ -1,12 +1,12 @@
 # Whisker Atlas — Product Requirements Specification
 
-**Document status:** Finalized baseline for MVP + supplements (v1.4)  
+**Document status:** Finalized baseline for MVP + supplements (v1.5)  
 **Product:** Whisker Atlas  
 **Document type:** Functional and non-functional requirements  
-**Version:** 1.4
+**Version:** 1.5
 **Date:** 2026-12-13
 
-This version incorporates the earlier UI/UX, draw-timing, winner-handling, cat appearance/orientation, and overlay/background-focus supplements, plus the Next Draw auto-start and randomized starting-pulse revision. It also integrates the consolidated default-entry and winner-count requirements: predefined entries form one shared participant list with no demo mode, and a draw may select a configured number of winners that are announced simultaneously. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place.
+This version incorporates the earlier UI/UX, draw-timing, winner-handling, cat appearance/orientation, and overlay/background-focus supplements, plus the Next Draw auto-start and randomized starting-pulse revision. It also integrates the consolidated default-entry and winner-count requirements: predefined entries form one shared participant list with no demo mode, and a draw may select a configured number of winners that are announced simultaneously. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place. v1.5 adds session persistence across refresh (an active draw and its winner history resume with the same winners and remaining time) and menu access at any time, including a confirmed New Raffle/Reset during an active draw.
 
 ---
 
@@ -50,7 +50,7 @@ This document defines the MVP behavior and implementation constraints. It is int
 - Conditional winner removal: Remove Winner mode removes each winner after the draw; Keep Winner mode keeps coupons and winners eligible for repeat wins.
 - Completion state in Remove Winner mode when fewer than the configured number of eligible participants remain; Keep Winner mode does not auto-complete and provides a way to finish or reset the session.
 - Reset and new-raffle workflow.
-- Participant list and draw settings persist in the browser after refresh; active draw progress and winner history do not.
+- Participant list, draw settings, active draw progress, and winner history persist in the browser after refresh; an active draw resumes with the same winners and remaining time, and only New Raffle/Reset starts a new session.
 
 ### Out of scope for the MVP
 
@@ -301,11 +301,14 @@ These are initial product defaults. The duration list may be adjusted during imp
 | FR-086 | Must | Before a raffle starts, setup shall allow the user to review and manage the participant list, select the draw duration and winner count, and choose the global winner-handling mode. All of these must be available before the first draw; duration and winner count may change before a draw from READY or before the first draw, while the mode is global (FR-096). Because Next Draw auto-starts, a new duration or winner count cannot be selected between draws. |
 | FR-087 | Must | During an active draw, the playground shall use the maximum practical available screen area. No large setup panel or overlay may cover the playground, and showing or hiding the announcement/controls must not resize the playground viewport. |
 | FR-088 | Must | The active gameplay interface shall display only essential game information and controls. During active exploration this means the playground, cat, coupons, and a minimal non-time status. Participant lists, duration controls, winner-handling controls, and countdowns must not be shown. After a winner is found, only the announcement and progression actions are shown. |
-| FR-089 | Must | Setup and participant-management controls shall be hidden or minimized while a draw is active. They are hidden during `EXPLORING`; during `WINNER_FOUND` and `WAITING_FOR_NEXT_DRAW` only the announcement and progression actions are shown; during `COMPLETED` only completion actions are shown. The setup panel must not be reopened during an active draw to expose setup controls. |
+| FR-089 | Must | The floating menu/controls panel shall be accessible at all times, including during `EXPLORING`, `WINNER_FOUND`, `WAITING_FOR_NEXT_DRAW`, and `COMPLETED`. Setup and participant-management controls are locked while a draw is active: they are hidden or read-only during `EXPLORING`; during `WINNER_FOUND` and `WAITING_FOR_NEXT_DRAW` only the announcement, progression, and reset actions are shown; during `COMPLETED` only completion and reset actions are shown. The menu must provide **New Raffle/Reset** during an active draw with the confirmation required by FR-091; confirming discards the active draw, current winners, visits, and winner history and starts a fresh session. Editable setup fields (participant list, winner count, winner-handling mode, duration) must not be changed mid-draw. |
 | FR-090 | Must | The application shall provide a dedicated participant-management interface for adding, editing, and removing participant names before a draw. The interface is available in `SETUP` and in `READY` only when no winner has been recorded in the current session. It must support adding non-empty trimmed names up to 200, editing a name while preserving the participant's internal ID, removing a participant and updating the eligible pool, and keeping duplicate names as separate entries. Bulk replacement is allowed only before the first draw; per ENTRY-FR-007, clearing or replacing the list resets raffle progress and winner history and starts a fresh session, while individual edits and removals do not. |
 | FR-091 | Must | The application shall provide confirmation before an action that clears all participant entries or resets the current raffle. The confirmation must state what will be discarded and require an explicit confirmation. It applies to clearing entries, starting a new raffle that discards winner history, and finishing a raffle when that action discards the current session. Cancellation must not change state. |
 | FR-092 | Must | The application should preserve the current raffle state when the user opens and closes a non-destructive information or settings panel. Toggling the panel must not mutate participants, duration, winner-handling mode, draw progress, winners/history, or draft/bulk edits; reopening restores the same state. The only state-changing actions are explicit actions such as Start Draw, Next Draw, commit/clear/replace the list, New Raffle, Reset, and Finish Raffle. |
 | FR-093 | Must | The application shall provide distinct visual states for setup, active gameplay, winner announcement, and raffle completion. Map `SETUP`/`READY` to setup, `EXPLORING` to active gameplay, `WINNER_FOUND`/`WAITING_FOR_NEXT_DRAW` to winner announcement, and `COMPLETED` to raffle completion. Each state must have a distinct visual treatment and status label while sharing the core styling (NFR-044). |
+| FR-114 | Must | The menu/controls toggle shall remain available in every state, including during an active draw and in `COMPLETED`. Opening or closing the menu must not mutate the raffle state; the only state-changing actions remain explicit actions such as Start Draw, Next Draw, Finish Raffle, New Raffle/Reset, and clearing/replacing the participant list. |
+| FR-115 | Must | During an active draw, the menu must state that the draw is in progress and that edits/settings are locked, and must provide **New Raffle/Reset** with the confirmation required by FR-091. Confirming New Raffle/Reset during a draw discards the current draw, current winners, visits, and winner history, resets the draw number, restores the full eligible pool, and starts a new session; cancelling leaves the active draw unchanged. |
+| FR-116 | Must | On refresh, an `EXPLORING` session must be restored and resumed with the same winners, eligible pool, and remaining draw time; if the deadline has already passed, the same winners must be announced immediately. `WINNER_FOUND`, `WAITING_FOR_NEXT_DRAW`, and `COMPLETED` sessions must restore their banner/history state. A New Raffle/Reset or a cleared/replaced participant list must start a fresh session and must not restore the prior draw or history. |
 
 ### 6.11 Global winner-handling mode
 
@@ -494,8 +497,8 @@ The winner count is a pre-draw setting for each draw. It is not a separate parti
 | NFR-028 | Must | The application must not require user authentication. |
 | NFR-029 | Must | The application must not include analytics, advertising, or tracking in the MVP. |
 | NFR-030 | Must | The application must not require a backend, hosted database, or server-side raffle processing. |
-| NFR-031 | Must | Raffle state is held in browser memory for the active session, while the setup is persisted locally per NFR-032. |
-| NFR-032 | Must | The participant list, winner count, winner-handling mode, and draw duration shall persist in browser storage and be restored after a refresh. An active draw and winner history are not restored; the raffle returns to READY with the saved setup. |
+| NFR-031 | Must | Raffle state is held in browser memory and persisted locally, including an active draw and winner history, per NFR-032. |
+| NFR-032 | Must | The participant list, winner count, winner-handling mode, draw duration, active draw progress (visited coupons, current winners, and deadline), and winner history shall persist in browser storage and be restored after a refresh. On restore, an active draw resumes with the same winners and remaining time, or announces the same winners immediately if the deadline has passed; announcement, waiting, and completed states restore their banner/history. New Raffle/Reset or clearing/replacing the participant list starts a fresh session and must not restore the prior draw or history. |
 | NFR-033 | Must | The application must not make runtime API calls to external services. |
 | NFR-034 | Must | Required images, sprites, fonts, and other runtime assets must be bundled with the application or otherwise served as part of the app deployment. |
 
@@ -776,7 +779,9 @@ The MVP is acceptable when all of the following can be demonstrated:
 24. The winner count cannot be changed during a draw and persists across a reset.
 25. A draw is blocked, with a clear explanation, when the configured count exceeds the eligible participants.
 26. In Remove Winner mode, the raffle completes when fewer than the configured number of participants remain.
-27. Refreshing restores the participant list, winner count, winner-handling mode, and draw duration; an active draw or winner history is not restored.
+27. Refreshing during an active draw restores and resumes that draw with the same winners, eligible pool, and remaining time (or announces the same winners immediately if the deadline has passed), and preserves winner history; refreshing a waiting/completed state restores its banner and history. New Raffle/Reset starts a fresh session and does not restore the prior draw or history.
+28. The menu can be opened at any time, including during an active draw and in the completed state; during a draw it shows the locked/active state and offers a confirmed New Raffle/Reset that starts a fresh session.
+29. Confirming New Raffle/Reset mid-draw discards the current draw, winners, visits, and winner history, restores the full eligible pool, and returns the raffle to a fresh ready/setup state; cancelling leaves the active draw unchanged.
 
 ### Supplement scenarios
 
@@ -885,6 +890,24 @@ The MVP is acceptable when all of the following can be demonstrated:
 6. In Remove Winner mode, Next Draw removes all 3 and the next draw excludes them.
 7. In Keep Winner mode, all 3 remain and are marked as previous winners, and the eligible pool is unchanged.
 
+#### Scenario M — Refresh during an active draw
+
+1. The user starts a draw with a configured duration and at least two winners.
+2. The cat visits at least one coupon; the current winners are fixed.
+3. The user refreshes the page.
+4. The app restores the same draw number, winners, eligible pool, and remaining time; the cat resumes and the draw completes with the same winners.
+5. Winner history contains the records for that draw, and the banner/history state is correct.
+6. If the deadline has already passed when the page loads, the same winners are announced immediately without restarting the draw.
+7. The user chooses New Raffle/Reset and confirms; the prior draw/history is gone, the full eligible pool is restored, and a new raffle starts.
+
+#### Scenario N — Menu access and mid-draw New Raffle
+
+1. During `EXPLORING`, the user opens the menu.
+2. The panel shows that a draw is in progress and that edits/settings are locked; setup fields are not editable.
+3. The panel provides **New Raffle/Reset**. Cancel leaves the active draw unchanged.
+4. Confirm **New Raffle/Reset**: the current draw, winners, visits, and history are discarded; the raffle returns to `READY`/setup with the full eligible pool and a fresh draw number.
+5. Open the menu during `WINNER_FOUND`, `WAITING_FOR_NEXT_DRAW`, and `COMPLETED`; the menu remains accessible and offers the same reset path, while non-destructive actions do not change raffle state.
+
 ## 11. Key implementation decisions
 
 | Topic | Final MVP decision |
@@ -909,7 +932,8 @@ The MVP is acceptable when all of the following can be demonstrated:
 | Winner count | Configurable per draw, 1–eligible, locked during a draw, set before the first draw, and persistent across reset. |
 | Default entries | Predefined on first launch and part of the single participant list; no demo mode or demo wording. |
 | User entries | Edited or replaced in the same single list; no separate actual mode or demo-to-actual transition. |
-| Persistence | Participants and draw settings persist in browser storage across refresh; active draw progress and winner history reset. |
+| Persistence | Participants, draw settings, active draw progress, and winner history persist in browser storage across refresh; an active draw resumes with the same winners and remaining time. New Raffle/Reset starts a fresh session. |
+| Menu/reset | The menu is available at all times; during an active draw, setup fields are locked and New Raffle/Reset is available with confirmation, discarding the current draw/history and starting a fresh session. |
 | Backend/services | None required; no runtime external service calls. |
 
 ## 12. Assumptions and boundaries
@@ -1093,4 +1117,4 @@ The supplemental document is fully integrated into this specification. Its IDs a
 || DRAW-NFR-003 | Reliable selection | NFR-015, NFR-037 | New / strengthened |
 || DRAW-NFR-004 | Consistent presentation | NFR-044, ANN-001 | New |
 
-**Supersession summary:** FR-072, NFR-017, FR-084, ANN-013, ANN-014, ANN-017, ANN-018, and ANN-020 are modified to be winner-handling-mode conditional. Keep Winner mode is an explicit second-chance exception to the former one-win-per-participant rule; Remove Winner mode retains it. FR-034 and FR-035 are superseded by CAT-041–045: the cat's body stays side-facing or three-quarter and its face stays front-facing; the whole sprite is not rotated to follow travel direction. ANN-007 and the winner-banner-outside-the-playground guidance in section 5 are modified for the winner announcement state, which is a modal overlay over a blurred/dimmed playground while waiting; the playground no longer resizes for that state. ANN-012, ANN-015, and ANN-021 are changed so Next Draw applies winner handling and automatically starts the next draw; ANN-016, TIME-011, and FR-086 are changed so the next draw uses the currently configured duration and per-draw selection between draws is no longer available. ANN-024/ANN-025 and NFR-065/NFR-066 are new. ENTRY-FR-001 through ENTRY-FR-007 replace FR-057–FR-069 and remove Demo Mode/Actual Mode; ENTRY-FR-007 supersedes the no-erase clause in FR-090. DRAW-FR-001 through DRAW-FR-010 amend FR-070, FR-071, FR-075, FR-083, FR-084, FR-095, FR-099, FR-101, FR-104, FR-102, FR-103, FR-110, ANN-006, ANN-011, ANN-013, ANN-014, ANN-018, ANN-021, ANN-022, ANN-023, TIME-007, TIME-012, TIME-014, NFR-061, and NFR-064, and add the multi-winner draw behavior in section 6.14. All other original requirements remain in effect unless this document explicitly supersedes them.
+**Supersession summary:** FR-072, NFR-017, FR-084, ANN-013, ANN-014, ANN-017, ANN-018, and ANN-020 are modified to be winner-handling-mode conditional. Keep Winner mode is an explicit second-chance exception to the former one-win-per-participant rule; Remove Winner mode retains it. FR-034 and FR-035 are superseded by CAT-041–045: the cat's body stays side-facing or three-quarter and its face stays front-facing; the whole sprite is not rotated to follow travel direction. ANN-007 and the winner-banner-outside-the-playground guidance in section 5 are modified for the winner announcement state, which is a modal overlay over a blurred/dimmed playground while waiting; the playground no longer resizes for that state. ANN-012, ANN-015, and ANN-021 are changed so Next Draw applies winner handling and automatically starts the next draw; ANN-016, TIME-011, and FR-086 are changed so the next draw uses the currently configured duration and per-draw selection between draws is no longer available. ANN-024/ANN-025 and NFR-065/NFR-066 are new. ENTRY-FR-001 through ENTRY-FR-007 replace FR-057–FR-069 and remove Demo Mode/Actual Mode; ENTRY-FR-007 supersedes the no-erase clause in FR-090. DRAW-FR-001 through DRAW-FR-010 amend FR-070, FR-071, FR-075, FR-083, FR-084, FR-095, FR-099, FR-101, FR-104, FR-102, FR-103, FR-110, ANN-006, ANN-011, ANN-013, ANN-014, ANN-018, ANN-021, ANN-022, ANN-023, TIME-007, TIME-012, TIME-014, NFR-061, and NFR-064, and add the multi-winner draw behavior in section 6.14. All other original requirements remain in effect unless this document explicitly supersedes them. v1.5 modifies FR-089 to make the menu available at all times while locking editable setup fields mid-draw, adds FR-114–FR-116 for always-available menu access, confirmed mid-draw New Raffle/Reset, and refresh resume of an active draw/history, and modifies NFR-031/NFR-032 to persist and restore the active draw, deadline, and winner history. The former behavior that an active draw or winner history is not restored is superseded by FR-116/NFR-032; New Raffle/Reset or clearing/replacing the participant list remains the only trigger that discards them. AC-27–AC-29 and Scenarios M–N cover these behaviors.

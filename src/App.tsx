@@ -36,7 +36,8 @@ import { MAX_PARTICIPANTS, inspectNames, parseParticipants } from "./raffle/part
 import { isCouponWinner } from "./raffle/reveal";
 import { selectWinners } from "./raffle/winnerSelection";
 import { visiblePreviousWinnerIds as getVisiblePreviousWinnerIds } from "./raffle/winnerHistory";
-import { loadSetup, saveSetup } from "./storage";
+import { resumeRemainingMs } from "./raffle/timing";
+import { loadSession, loadSetup, saveSession, saveSetup } from "./storage";
 import type { LayoutTile, Point, RaffleSession } from "./types";
 
 const INITIAL_DURATION_MS = 30000;
@@ -52,25 +53,33 @@ const LOCKED_STATES = new Set([
 ]);
 
 function initSession(): RaffleSession {
+  const restored = loadSession();
+  if (restored) return restored;
   const saved = loadSetup();
-  if (!saved) {
+  if (saved) {
     return createSession(
-      createDefaultParticipants(),
-      INITIAL_DURATION_MS,
-      "remove",
-      1,
+      saved.participants,
+      saved.drawDurationMs,
+      saved.winnerHandling,
+      saved.winnerCount,
     );
   }
   return createSession(
-    saved.participants,
-    saved.drawDurationMs,
-    saved.winnerHandling,
-    saved.winnerCount,
+    createDefaultParticipants(),
+    INITIAL_DURATION_MS,
+    "remove",
+    1,
   );
 }
 
 export default function App() {
-  const [session, dispatch] = useReducer(raffleReducer, null, initSession);
+  const initialSessionRef = useRef<RaffleSession | null>(null);
+  const resumeStartedRef = useRef(false);
+  const [session, dispatch] = useReducer(raffleReducer, null, () => {
+    const initial = initSession();
+    initialSessionRef.current = initial;
+    return initial;
+  });
   const [bulkDraft, setBulkDraft] = useState(DEFAULT_TEXT);
   const [bulkDirty, setBulkDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +112,12 @@ export default function App() {
     session.drawDurationMs,
   ]);
 
+  // Keep the full session (including an active draw and history) so a refresh
+  // can restore or resume it. New Raffle/Reset replaces it with a fresh session.
+  useEffect(() => {
+    saveSession(session);
+  }, [session]);
+
   const playgroundRef = useRef<HTMLElement>(null);
   const catRef = useRef<HTMLDivElement>(null);
   const catPosRef = useRef<Point>({ x: 0, y: 0 });
@@ -127,8 +142,9 @@ export default function App() {
   const canManage = canManageParticipants(session);
   const canChangeMode = canChangeWinnerHandling(session);
   const canChangeCount = canChangeWinnerCount(session);
-  const showSetupPanel =
-    session.state === "SETUP" || session.state === "READY";
+  // The menu is available in every state; controls that are unsafe mid-draw
+  // are locked instead, and New Raffle can discard the current draw.
+  const showSetupPanel = true;
   const visualState =
     session.state === "SETUP" || session.state === "READY"
       ? "setup"
@@ -431,7 +447,11 @@ export default function App() {
   }, [session.participants.length, session.winnerHistory.length]);
 
   const requestNewRaffle = useCallback(() => {
-    if (session.winnerHistory.length === 0 && session.state !== "COMPLETED") {
+    const needsConfirm =
+      session.state === "EXPLORING" ||
+      session.state === "COMPLETED" ||
+      session.winnerHistory.length > 0;
+    if (!needsConfirm) {
       dispatch({ type: "NEW_RAFFLE" });
       setBulkDirty(false);
       return;
@@ -440,10 +460,12 @@ export default function App() {
       kind: "new-raffle",
       title: "Start a new raffle?",
       message:
-        "This clears the winner history and resets progress. Participants stay in the list.",
+        session.state === "EXPLORING"
+          ? "This discards the current draw and winner history. Participants stay in the list."
+          : "This clears the winner history and resets progress. Participants stay in the list.",
       confirmLabel: "New Raffle",
     });
-  }, [session.winnerHistory.length, session.state]);
+  }, [session.state, session.winnerHistory.length]);
 
   const requestFinish = useCallback(() => {
     if (session.winnerHandling !== "keep" || session.currentWinnerIds.length === 0) return;
@@ -456,16 +478,16 @@ export default function App() {
     });
   }, [session.winnerHandling, session.currentWinnerIds]);
 
-  const beginDraw = useCallback(
+  const runDrawSequence = useCallback(
     (
       eligibleIds: readonly string[],
       winnerIds: string[],
       durationMs: number,
-      action: "START_DRAW" | "NEXT_DRAW_START",
+      action: "START_DRAW" | "NEXT_DRAW_START" | null,
     ) => {
       const token = ++drawToken.current;
       cancelCatMotion();
-      const startedAt = performance.now();
+      const startedAt = Date.now();
       const reduceMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
       ).matches;
@@ -485,7 +507,7 @@ export default function App() {
             },
       );
 
-      dispatch({ type: action, winnerIds, durationMs, startedAt });
+      if (action) dispatch({ type: action, winnerIds, durationMs, startedAt });
 
       void runDraw(eligibleIds, winnerIds, durationMs, {
         start: { ...catPosRef.current },
@@ -531,6 +553,18 @@ export default function App() {
       });
     },
     [cancelCatMotion, destinationFor, moveCat],
+  );
+
+  const beginDraw = useCallback(
+    (
+      eligibleIds: readonly string[],
+      winnerIds: string[],
+      durationMs: number,
+      action: "START_DRAW" | "NEXT_DRAW_START",
+    ) => {
+      runDrawSequence(eligibleIds, winnerIds, durationMs, action);
+    },
+    [runDrawSequence],
   );
 
   const handleStart = useCallback(() => {
@@ -616,6 +650,44 @@ export default function App() {
     session.winnerCount,
   ]);
 
+  // Restore an in-progress draw after a refresh and resume it with the same winners.
+  useEffect(() => {
+    if (resumeStartedRef.current) return;
+    const initial = initialSessionRef.current;
+    if (!initial || initial.state !== "EXPLORING") return;
+    const tilesReady = initial.currentWinnerIds.every((id) =>
+      tiles.some((tile) => tile.id === id),
+    );
+    if (!tilesReady) return;
+    resumeStartedRef.current = true;
+
+    const focusId =
+      initial.currentDestinationId ??
+      initial.currentWinnerIds[0] ??
+      initial.eligibleIds[0];
+    const focusTile = tiles.find((tile) => tile.id === focusId) ?? tiles[0];
+    if (focusTile) {
+      positionCat(
+        focusTile.x + focusTile.w / 2 - CAT_WIDTH / 2,
+        focusTile.y + CAT_TOP_INSET,
+      );
+    }
+
+    const remaining = resumeRemainingMs(initial);
+
+    if (remaining <= 0) {
+      dispatch({ type: "WINNER_FOUND", winnerIds: initial.currentWinnerIds });
+      return;
+    }
+
+    runDrawSequence(
+      initial.eligibleIds,
+      initial.currentWinnerIds,
+      Math.max(1000, remaining),
+      null,
+    );
+  }, [runDrawSequence, tiles, positionCat]);
+
   const cancelConfirm = useCallback(() => setConfirm(null), []);
 
   const handleConfirm = useCallback(() => {
@@ -626,6 +698,8 @@ export default function App() {
         setBulkDirty(false);
         break;
       case "new-raffle":
+        drawToken.current += 1;
+        cancelCatMotion();
         dispatch({ type: "NEW_RAFFLE" });
         setBulkDirty(false);
         break;
@@ -635,7 +709,7 @@ export default function App() {
     }
     setError(null);
     setConfirm(null);
-  }, [confirm]);
+  }, [confirm, cancelCatMotion]);
 
   const currentWinners = useMemo(
     () =>

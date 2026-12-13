@@ -95,8 +95,9 @@ export function Controls({
               />
             ) : (
               <p className="hint">
-                Participant editing is available before the first draw. Start a
-                new raffle to change the list.
+                {session.state === "EXPLORING"
+                  ? "Draw in progress. Edits and settings are locked. Use New Raffle to discard this draw."
+                  : "Participant editing is available before the first draw. Start a new raffle to change the list."}
               </p>
             )}
 
@@ -205,15 +206,13 @@ export function Controls({
             </button>
 
             <div className="panel__actions">
-              {session.winnerHistory.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn--ghost"
-                  onClick={onNewRaffle}
-                >
-                  New Raffle
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={onNewRaffle}
+              >
+                New Raffle
+              </button>
               {canManage && (
                 <button type="button" className="btn btn--ghost" onClick={onClear}>
                   Clear entries

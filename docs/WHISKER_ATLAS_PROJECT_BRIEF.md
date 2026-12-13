@@ -1,8 +1,8 @@
 # Whisker Atlas — Project Brief
 
-**Document status:** Finalized MVP brief (v1.3: single default participant list; per-draw winner count)  
+**Document status:** Finalized MVP brief (v1.4: session persistence/resume and always-available menu with mid-draw reset)  
 **Product:** Whisker Atlas  
-**Version:** 1.3
+**Version:** 1.4
 **Date:** 2026-12-13
 
 ---
@@ -105,6 +105,8 @@ The MVP is designed for one person operating the raffle on one device.
 | Progression | Next Draw auto-starts the next draw; Finish Raffle in Keep Winner mode; New Raffle/Reset. |
 | Raffle completion | Remove Winner completes when fewer than the configured number of eligible participants remain; Keep Winner does not auto-complete and offers Finish Raffle. |
 | Reset | Clear entries and reset winners, visits, timers, and progress. |
+| Session persistence | Participants, draw settings, active draw progress, and winner history persist across refresh; an active draw resumes with the same winners and remaining time. New Raffle/Reset starts a fresh session. |
+| Menu access | The menu can be opened at any time, including mid-draw; during a draw, setup fields are locked and New Raffle/Reset is available with confirmation. |
 
 ## 7. Draw duration behavior
 
@@ -140,7 +142,7 @@ The interface should have four clear regions:
 1. **Header:** Whisker Atlas identity and current mode.
 2. **Winner banner:** dedicated announcement area, inactive until winners are reached.
 3. **Playground:** coupons and animated cat.
-4. **Controls:** participant setup, duration selection, Start Draw, Next Draw, and reset actions as appropriate to the current state.
+4. **Controls:** participant setup, duration selection, Start Draw, Next Draw, and reset actions as appropriate to the current state. The menu can be opened at any time; during an active draw, setup fields are locked and New Raffle/Reset is available with confirmation.
 
 The winner announcement is a modal overlay while a winner is waiting; it blurs and dims the playground and does not resize it. Setup and participant-management panels may also use overlay layers. Non-modal HUD elements remain visible without the overlay.
 
@@ -179,7 +181,7 @@ The MVP is successful when:
 - Modal floating components blur/dim the playground without moving coupons or the cat, while HUD elements stay non-modal.
 - The selected winner is independent of the cat's movement.
 - The winners are announced only after the cat reaches all winner coupons.
-- The user manually advances each draw.
+- The user advances each draw with Next Draw, which starts the next draw automatically.
 - In Remove Winner mode, no participant can win twice in one raffle; in Keep Winner mode, repeat wins are allowed and do not affect eligibility or probability.
 - The user can add, edit, and remove individual participants before the first draw, and duplicate names remain separate entries.
 - No countdown, remaining-time value, or time-based progress bar is visible during a draw.
@@ -189,7 +191,9 @@ The MVP is successful when:
 - The draw is blocked, with a clear explanation, when the winner count exceeds the eligible participants.
 - In Remove Winner mode, the raffle completes correctly when fewer than the configured number of participants remains.
 - The app runs without a backend, database, account, or runtime external service.
-- The participant list and draw settings survive a refresh in browser storage; active draw progress and history do not.
+- The participant list, draw settings, active draw progress, and winner history survive a refresh in browser storage; an active draw resumes with the same winners and remaining time. New Raffle/Reset starts a fresh session.
+- A refresh during an active draw resumes the same draw with the same winners and remaining time (or announces immediately if expired) and preserves winner history.
+- The menu is accessible at any time, including mid-draw; during a draw it shows the locked state and offers a confirmed New Raffle/Reset that starts a fresh session.
 
 ## 12. Out of scope
 
