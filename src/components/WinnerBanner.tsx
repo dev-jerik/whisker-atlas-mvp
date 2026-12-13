@@ -42,19 +42,19 @@ export function WinnerBanner({
 
   const hint = completed
     ? finishedByUser
-      ? "Raffle finished. Winner history is below."
-      : "Raffle complete."
+      ? "Selection finished. Selection history is below."
+      : "Selection complete."
     : winnerHandling === "keep"
-      ? `${participantCount} participants remain eligible`
-      : `${remaining} participant${remaining === 1 ? "" : "s"} still in the draw`;
+      ? `${participantCount} entr${participantCount === 1 ? "y" : "ies"} remain eligible`
+      : `${remaining} entr${remaining === 1 ? "y" : "ies"} still in the draw`;
 
   const label = completed
     ? finishedByUser
-      ? "Raffle finished"
-      : "Raffle complete"
+      ? "Selection finished"
+      : "Selection complete"
     : winners.length === 1
-      ? "Winner"
-      : "Winners";
+      ? "Selected Entry"
+      : "Selected Entries";
 
   return (
     <section
@@ -67,7 +67,9 @@ export function WinnerBanner({
           <div className="banner__text">
             <span className="banner__label">{label}</span>
             <strong className="banner__name">
-              {winners.map((winner) => winner.name).join(", ")}
+              {winners.map((winner) => (
+                <span key={winner.id}>{winner.name}</span>
+              ))}
             </strong>
             <span className="banner__hint">{hint}</span>
           </div>
@@ -79,7 +81,7 @@ export function WinnerBanner({
                 className="btn btn--primary"
                 onClick={onNewRaffle}
               >
-                New Raffle
+                New Selection
               </button>
             ) : (
               <>
@@ -96,7 +98,7 @@ export function WinnerBanner({
                     className="btn btn--ghost"
                     onClick={onFinishRaffle}
                   >
-                    Finish Raffle
+                    Finish Selection
                   </button>
                 )}
               </>
@@ -105,10 +107,10 @@ export function WinnerBanner({
 
           <details className="banner__history">
             <summary>
-              Winner history ({winnerHistory.length})
+              Selection history ({winnerHistory.length})
             </summary>
             {winnerHistory.length === 0 ? (
-              <p className="banner__history-empty">No wins yet.</p>
+              <p className="banner__history-empty">No selections yet.</p>
             ) : (
               <ol className="banner__history-list">
                 {winnerHistory.map((entry, index) => {
@@ -127,7 +129,7 @@ export function WinnerBanner({
                         <span className="banner__current">Current</span>
                       )}
                       {isRepeat && (
-                        <span className="banner__repeat">Repeat win</span>
+                        <span className="banner__repeat">Repeat selection</span>
                       )}
                     </li>
                   );

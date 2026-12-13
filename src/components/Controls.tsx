@@ -63,18 +63,17 @@ export function Controls({
 
   const modeHint =
     session.winnerHandling === "keep"
-      ? "Second chance: winners stay in the pool and can win again. Use Finish Raffle to end the session."
-      : "One win per participant: the winners' coupons are removed after Next Draw.";
+      ? "Second chance: selected entries stay in the pool and can be selected again. Use Finish Selection to end the session."
+      : "One selection per entry: selected entries are removed after Next Draw.";
 
-  const historyNoun = session.winnerHandling === "keep" ? "win" : "winner";
   const historyLabel = `${session.winnerHistory.length} ${
-    session.winnerHistory.length === 1 ? historyNoun : `${historyNoun}s`
+    session.winnerHistory.length === 1 ? "selection" : "selections"
   }`;
 
   return (
     <div className="menu">
       {menuOpen && (
-        <aside className="controls" aria-label="Raffle controls">
+        <aside className="controls" aria-label="Selection controls">
           <div className="panel">
             <div className="panel__head">
               <span className="pill pill--count">Default entries</span>
@@ -96,8 +95,8 @@ export function Controls({
             ) : (
               <p className="hint">
                 {session.state === "EXPLORING"
-                  ? "Draw in progress. Edits and settings are locked. Use New Raffle to discard this draw."
-                  : "Participant editing is available before the first draw. Start a new raffle to change the list."}
+                  ? "Draw in progress. Edits and settings are locked. Use New Selection to discard this draw."
+                  : "Entry editing is available before the first draw. Start a new selection to change the list."}
               </p>
             )}
 
@@ -117,12 +116,12 @@ export function Controls({
             )}
 
             <label className="field">
-              <span className="field__label">Winners per draw</span>
+              <span className="field__label">Number of Selections</span>
               <div className="winner-count">
                 <button
                   type="button"
                   className="btn btn--ghost"
-                  aria-label="Fewer winners"
+                  aria-label="Fewer selections"
                   onClick={() => onWinnerCountChange(session.winnerCount - 1)}
                   disabled={!canChangeCount || session.winnerCount <= 1}
                 >
@@ -135,7 +134,7 @@ export function Controls({
                   max={maxWinners}
                   value={session.winnerCount}
                   disabled={!canChangeCount}
-                  aria-label="Winners per draw"
+                  aria-label="Number of Selections"
                   onChange={(event) =>
                     onWinnerCountChange(Number(event.target.value))
                   }
@@ -143,7 +142,7 @@ export function Controls({
                 <button
                   type="button"
                   className="btn btn--ghost"
-                  aria-label="More winners"
+                  aria-label="More selections"
                   onClick={() => onWinnerCountChange(session.winnerCount + 1)}
                   disabled={
                     !canChangeCount || session.winnerCount >= maxWinners
@@ -159,15 +158,15 @@ export function Controls({
             </label>
 
             <fieldset className="mode-field">
-              <legend>Winner-handling mode</legend>
-              <div className="segmented" role="group" aria-label="Winner-handling mode">
+              <legend>Selection handling mode</legend>
+              <div className="segmented" role="group" aria-label="Selection handling mode">
                 <button
                   type="button"
                   aria-pressed={session.winnerHandling === "remove"}
                   disabled={!canChangeMode}
                   onClick={() => onWinnerHandlingChange("remove")}
                 >
-                  Remove Winner
+                  Remove after draw
                 </button>
                 <button
                   type="button"
@@ -175,7 +174,7 @@ export function Controls({
                   disabled={!canChangeMode}
                   onClick={() => onWinnerHandlingChange("keep")}
                 >
-                  Keep Winner
+                  Keep after draw
                 </button>
               </div>
               <p className="hint">{modeHint}</p>
@@ -211,7 +210,7 @@ export function Controls({
                 className="btn btn--ghost"
                 onClick={onNewRaffle}
               >
-                New Raffle
+                New Selection
               </button>
               {canManage && (
                 <button type="button" className="btn btn--ghost" onClick={onClear}>
@@ -224,14 +223,14 @@ export function Controls({
               everyoneHasWon &&
               session.state === "READY" && (
                 <p className="hint">
-                  Everyone has won at least once. You can keep drawing, or
-                  finish/New Raffle when ready.
+                  Every entry has been selected at least once. You can keep
+                  drawing, or finish/New Selection when ready.
                 </p>
               )}
 
             <p className="hint">
-              The winners are chosen before the cat moves. The cat&apos;s route
-              is only the reveal.
+              The selected entries are chosen before the cat moves. The
+              cat&apos;s route is only the reveal.
             </p>
           </div>
         </aside>

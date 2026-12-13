@@ -49,7 +49,7 @@ export function parseParticipants(
     if (participants.length >= max) {
       return {
         participants: [],
-        error: `Please enter ${max} or fewer participants (one name per line).`,
+        error: `Please enter ${max} or fewer entries (one name per line).`,
       };
     }
     participants.push(createParticipant(name));

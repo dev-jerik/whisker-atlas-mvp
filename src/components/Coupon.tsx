@@ -47,7 +47,7 @@ export function Coupon({
           <span className="coupon__badge" aria-hidden="true">
             ★
           </span>
-          <span className="sr-only">Previous winner</span>
+          <span className="sr-only">Previously selected</span>
         </>
       )}
     </div>

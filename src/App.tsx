@@ -13,6 +13,7 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { Overlay } from "./components/Overlay";
 import { Controls } from "./components/Controls";
 import { Coupon } from "./components/Coupon";
+import { ConfettiLayer } from "./components/ConfettiLayer";
 import { WinnerBanner } from "./components/WinnerBanner";
 import { DEFAULT_TEXT, createDefaultParticipants } from "./names";
 import { CAT_WIDTH, CAT_HEIGHT, scatterCoupons } from "./layout/couponLayout";
@@ -163,7 +164,9 @@ export default function App() {
         (entry) => entry.participantId === participant.id,
       ),
     );
-  const historyLabel = `${session.winnerHistory.length} wins`;
+  const historyLabel = `${session.winnerHistory.length} ${
+    session.winnerHistory.length === 1 ? "selection" : "selections"
+  }`;
   const showHistoryInTopbar =
     session.state === "WINNER_FOUND" ||
     session.state === "WAITING_FOR_NEXT_DRAW" ||
@@ -417,7 +420,7 @@ export default function App() {
       const trimmed = name.trim();
       if (!trimmed) return "Enter a name.";
       if (!session.participants.some((participant) => participant.id === id)) {
-        return "Participant not found.";
+        return "Entry not found.";
       }
       dispatch({ type: "EDIT_PARTICIPANT", id, name: trimmed });
       return null;
@@ -438,10 +441,10 @@ export default function App() {
     }
     setConfirm({
       kind: "clear",
-      title: "Clear all participants?",
-      message: `This removes ${session.participants.length} participant${
-        session.participants.length === 1 ? "" : "s"
-      } and resets the current raffle and winner history. This cannot be undone.`,
+      title: "Clear all entries?",
+      message: `This removes ${session.participants.length} entr${
+        session.participants.length === 1 ? "y" : "ies"
+      } and resets the current draw and selection history. This cannot be undone.`,
       confirmLabel: "Clear entries",
     });
   }, [session.participants.length, session.winnerHistory.length]);
@@ -458,12 +461,12 @@ export default function App() {
     }
     setConfirm({
       kind: "new-raffle",
-      title: "Start a new raffle?",
+      title: "Start a new selection?",
       message:
         session.state === "EXPLORING"
-          ? "This discards the current draw and winner history. Participants stay in the list."
-          : "This clears the winner history and resets progress. Participants stay in the list.",
-      confirmLabel: "New Raffle",
+          ? "This discards the current draw and selection history. Entries stay in the list."
+          : "This clears the selection history and resets progress. Entries stay in the list.",
+      confirmLabel: "New Selection",
     });
   }, [session.state, session.winnerHistory.length]);
 
@@ -471,10 +474,10 @@ export default function App() {
     if (session.winnerHandling !== "keep" || session.currentWinnerIds.length === 0) return;
     setConfirm({
       kind: "finish",
-      title: "Finish this raffle?",
+      title: "Finish this selection?",
       message:
-        "This ends the session and keeps the winner history. You can start a new raffle afterward.",
-      confirmLabel: "Finish Raffle",
+        "This ends the session and keeps the selection history. You can start a new selection afterward.",
+      confirmLabel: "Finish Selection",
     });
   }, [session.winnerHandling, session.currentWinnerIds]);
 
@@ -575,7 +578,7 @@ export default function App() {
     }
     if (session.eligibleIds.length === 0) return;
     if (session.winnerCount > session.eligibleIds.length) {
-      setError("Add more participants or reduce the winner count.");
+      setError("Add more entries or reduce the number of selections.");
       return;
     }
     if (session.drawDurationMs < MIN_DRAW_MS) return;
@@ -586,7 +589,7 @@ export default function App() {
       session.winnerCount,
     );
     if (winners.length !== session.winnerCount) {
-      setError("Not enough eligible participants for that many winners.");
+      setError("Not enough eligible entries for that many selections.");
       return;
     }
 
@@ -790,7 +793,7 @@ export default function App() {
             <div className="brand__text">
               <h1>Whisker Atlas</h1>
               <span className="pill pill--count">
-                {session.winnerCount} winner{session.winnerCount === 1 ? "" : "s"} per draw
+                {session.winnerCount} selection{session.winnerCount === 1 ? "" : "s"} per draw
               </span>
             </div>
           </div>
@@ -816,7 +819,7 @@ export default function App() {
 
       <div className="stage">
         <div className="workspace">
-          <main className="playground" ref={playgroundRef} aria-label="Raffle playground">
+          <main className="playground" ref={playgroundRef} aria-label="Selection playground">
             {tiles.map((tile) => {
               const participant = participantById.get(tile.id);
               if (!participant) return null;
@@ -865,8 +868,8 @@ export default function App() {
                 <span className="empty__emoji" aria-hidden="true">
                   🐱
                 </span>
-                <h2>No participants yet</h2>
-                <p>Add names in the panel to start your raffle.</p>
+                <h2>No entries yet</h2>
+                <p>Add names in the panel to start your selection.</p>
               </div>
             )}
           </main>
@@ -874,7 +877,7 @@ export default function App() {
           <Overlay
             active={showSetupPanel && menuOpen}
             onEscape={() => setMenuOpen(false)}
-            label="Raffle controls"
+            label="Selection controls"
           >
             {showSetupPanel && menuOpen ? (
               <Controls
@@ -911,7 +914,16 @@ export default function App() {
           </Overlay>
         </div>
 
-        <Overlay active={announcing} label="Winner announcement">
+        <Overlay
+          active={announcing}
+          label="Selection announcement"
+          background={
+            session.state === "WINNER_FOUND" ||
+            session.state === "WAITING_FOR_NEXT_DRAW" ? (
+              <ConfettiLayer key={session.drawNumber} />
+            ) : null
+          }
+        >
           <WinnerBanner
             state={session.state}
             winners={bannerWinners}

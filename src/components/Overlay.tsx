@@ -14,6 +14,7 @@ const overlayStack: symbol[] = [];
 interface OverlayProps {
   active: boolean;
   children: ReactNode;
+  background?: ReactNode;
   onEscape?: () => void;
   initialFocusRef?: RefObject<HTMLElement | null>;
   label: string;
@@ -22,6 +23,7 @@ interface OverlayProps {
 export function Overlay({
   active,
   children,
+  background,
   onEscape,
   initialFocusRef,
   label,
@@ -95,6 +97,7 @@ export function Overlay({
   return (
     <div className="overlay-layer" role="presentation">
       <div className="overlay-shade" aria-hidden="true" />
+      {background}
       <div
         ref={contentRef}
         className="overlay-content"

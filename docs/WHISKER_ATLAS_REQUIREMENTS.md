@@ -1,12 +1,12 @@
 # Whisker Atlas — Product Requirements Specification
 
-**Document status:** Finalized baseline for MVP + supplements (v1.5)  
+**Document status:** Finalized baseline for MVP + supplements (v1.6)
 **Product:** Whisker Atlas  
 **Document type:** Functional and non-functional requirements  
-**Version:** 1.5
+**Version:** 1.6
 **Date:** 2026-12-13
 
-This version incorporates the earlier UI/UX, draw-timing, winner-handling, cat appearance/orientation, and overlay/background-focus supplements, plus the Next Draw auto-start and randomized starting-pulse revision. It also integrates the consolidated default-entry and winner-count requirements: predefined entries form one shared participant list with no demo mode, and a draw may select a configured number of winners that are announced simultaneously. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place. v1.5 adds session persistence across refresh (an active draw and its winner history resume with the same winners and remaining time) and menu access at any time, including a confirmed New Raffle/Reset during an active draw.
+This version incorporates the earlier UI/UX, draw-timing, winner-handling, cat appearance/orientation, and overlay/background-focus supplements, plus the Next Draw auto-start and randomized starting-pulse revision. It also integrates the consolidated default-entry and winner-count requirements: predefined entries form one shared participant list with no demo mode, and a draw may select a configured number of winners that are announced simultaneously. New requirements use the next available IDs in each series; where a supplement point restates an existing requirement, it is mapped to the existing ID in the traceability table in section 14. Where the supplement deliberately changes an existing rule, the changed text and the supersession are stated in place. v1.5 adds session persistence across refresh (an active draw and its winner history resume with the same winners and remaining time) and menu access at any time, including a confirmed New Raffle/Reset during an active draw. v1.6 adds the generic selection terminology and confetti announcement supplement; multiple winners are announced in a single banner, one per line.
 
 ---
 
@@ -1116,5 +1116,115 @@ The supplemental document is fully integrated into this specification. Its IDs a
 || DRAW-NFR-002 | Clear feedback | TIME-008, NFR-045 | New |
 || DRAW-NFR-003 | Reliable selection | NFR-015, NFR-037 | New / strengthened |
 || DRAW-NFR-004 | Consistent presentation | NFR-044, ANN-001 | New |
+| UI-FR-001–005 | Generic selection terminology | New supplement §15 | New |
+| CONF-FR-001–006 | Confetti announcement | New supplement §15 | New |
+| CONF-NFR-001–004 | Confetti non-functional requirements | New supplement §15 | New |
 
 **Supersession summary:** FR-072, NFR-017, FR-084, ANN-013, ANN-014, ANN-017, ANN-018, and ANN-020 are modified to be winner-handling-mode conditional. Keep Winner mode is an explicit second-chance exception to the former one-win-per-participant rule; Remove Winner mode retains it. FR-034 and FR-035 are superseded by CAT-041–045: the cat's body stays side-facing or three-quarter and its face stays front-facing; the whole sprite is not rotated to follow travel direction. ANN-007 and the winner-banner-outside-the-playground guidance in section 5 are modified for the winner announcement state, which is a modal overlay over a blurred/dimmed playground while waiting; the playground no longer resizes for that state. ANN-012, ANN-015, and ANN-021 are changed so Next Draw applies winner handling and automatically starts the next draw; ANN-016, TIME-011, and FR-086 are changed so the next draw uses the currently configured duration and per-draw selection between draws is no longer available. ANN-024/ANN-025 and NFR-065/NFR-066 are new. ENTRY-FR-001 through ENTRY-FR-007 replace FR-057–FR-069 and remove Demo Mode/Actual Mode; ENTRY-FR-007 supersedes the no-erase clause in FR-090. DRAW-FR-001 through DRAW-FR-010 amend FR-070, FR-071, FR-075, FR-083, FR-084, FR-095, FR-099, FR-101, FR-104, FR-102, FR-103, FR-110, ANN-006, ANN-011, ANN-013, ANN-014, ANN-018, ANN-021, ANN-022, ANN-023, TIME-007, TIME-012, TIME-014, NFR-061, and NFR-064, and add the multi-winner draw behavior in section 6.14. All other original requirements remain in effect unless this document explicitly supersedes them. v1.5 modifies FR-089 to make the menu available at all times while locking editable setup fields mid-draw, adds FR-114–FR-116 for always-available menu access, confirmed mid-draw New Raffle/Reset, and refresh resume of an active draw/history, and modifies NFR-031/NFR-032 to persist and restore the active draw, deadline, and winner history. The former behavior that an active draw or winner history is not restored is superseded by FR-116/NFR-032; New Raffle/Reset or clearing/replacing the participant list remains the only trigger that discards them. AC-27–AC-29 and Scenarios M–N cover these behaviors.
+
+## 15. Supplement: Generic Selection Terminology and Confetti Announcement
+
+This supplement adds two requirement areas: generic, raffle-neutral terminology across the entire interface, and a confetti effect that accompanies the existing selection announcement. It applies to every user-facing surface, including screens, dialogs, buttons, labels, tooltips, notifications, empty states, announcements, and accessibility text.
+
+For user-facing wording, this supplement supersedes raffle-specific terms used in earlier sections. Internal identifiers, data-model names, state names, and non-UI prose are not renamed by this supplement unless a change is explicitly required; this avoids unnecessary refactoring and preserves existing behavior.
+
+### 15.1 Generic terminology
+
+| ID | Priority | Requirement |
+|---|---|---|
+| UI-FR-001 | Must | The application shall use generic terminology suitable for different types of random selection activities. The interface shall avoid raffle-specific terminology, particularly "Winner", "Winners", "Participant", and "Participants". |
+| UI-FR-002 | Must | The application shall use "Entry" or "Entries" when referring to items in the selection list. Examples: "Participant List" → "Entry List"; "Participants" → "Entries"; "Add Participant" → "Add Entry"; "Remove Participant" → "Remove Entry"; "Selected Winner" → "Selected Entry". |
+| UI-FR-003 | Must | The application shall use neutral selection terminology throughout the interface. Preferred terms: Draw, Selection, Selected Entry, Number of Selections, Selection History. The terminology shall remain consistent across all application screens, dialogs, buttons, notifications, and announcements. |
+| UI-FR-004 | Must | The application shall remove or replace raffle-specific wording where it appears in the user interface. The application shall not assume that the user is conducting a raffle. |
+| UI-FR-005 | Must | Changing terminology shall not change the underlying selection logic, entry management, draw duration, selection count configuration, animation, or history behavior. |
+
+**Proposed user-facing mapping.** The following mappings apply the requirements to the current interface. They are the minimum needed to remove the specified raffle-specific words; implementation may use equivalent neutral wording as long as it is consistent.
+
+| Current / raffle-specific text | Generic replacement | Notes |
+|---|---|---|
+| Participant / Participants | Entry / Entries | Includes field labels, empty states, helper text, and aria-labels. |
+| Add Participant / Remove Participant | Add Entry / Remove Entry | Includes buttons, menu items, and confirmation prompts. |
+| Selected Winner / Winners | Selected Entry / Selected Entries | Includes the announcement label and history entries. |
+| Winner history | Selection history | Includes the panel title, empty state, and count label. |
+| Winners per draw | Number of Selections | Includes the field label, aria-label, and +/- labels. |
+| Remove Winner / Keep Winner | Remove after draw / Keep after draw | Approved; preserves the two-mode behavior. |
+| New Raffle / Finish Raffle / Raffle complete or finished | New Selection / Finish Selection / Selection complete or finished | Proposed; preserves the primary actions and completion states. |
+| Raffle controls / Raffle playground / Winner announcement | Selection controls / Selection playground / Selection announcement | Proposed; includes accessibility labels. |
+
+"Coupon" remains the visual card name; it describes the visual element, not a selection status or role.
+
+### 15.2 Confetti announcement
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CONF-FR-001 | Must | When one or more entries are successfully selected and announced, the application shall display a celebratory confetti animation. |
+| CONF-FR-002 | Must | The confetti animation shall accompany the existing selected-entry announcement. It shall not obstruct the selected entry names or other important announcement information. |
+| CONF-FR-003 | Must | When multiple entries are selected in one draw, the announcement shall display all selected entries in a single banner, one per line. The confetti animation shall play with that single announcement and shall not be replayed per line. |
+| CONF-FR-004 | Must | The confetti animation shall begin when the selected entries are announced. It shall play smoothly and finish naturally without interfering with subsequent application interactions. |
+| CONF-FR-005 | Must | The confetti animation shall complement the existing Whisker Atlas visual design, colors, and animation style. |
+| CONF-FR-006 | Must | The confetti animation shall be a visual effect only. It shall not interfere with random selection logic, selection accuracy, entry eligibility, or the draw process. |
+
+| ID | Priority | Requirement |
+|---|---|---|
+| CONF-NFR-001 | Must | The confetti animation shall run smoothly without causing noticeable UI lag or affecting application responsiveness. |
+| CONF-NFR-002 | Should | The confetti effect shall be celebratory but not excessively distracting. |
+| CONF-NFR-003 | Must | The confetti animation and announcement shall display properly on supported screen sizes and devices. |
+| CONF-NFR-004 | Must | The animation shall cleanly complete and release any associated resources. Repeated draws shall not cause overlapping or accumulating animation effects. |
+
+**Behavior notes.**
+
+- Trigger: after the draw has selected the configured entries and the existing announcement banner is shown. Confetti does not play during setup, editing, draw start, or cat exploration.
+- Multiple winners: one banner, with all selected entries listed one per line; one confetti playback for the announcement. This is the agreed interpretation of the multiple-selection requirement.
+- Readability: the banner and selected names remain fully visible and readable. Confetti may animate behind or around the banner but must not cover, dim, or shift the announcement text.
+- Interaction: the confetti layer must not intercept pointer events or block Next Draw, Finish Selection, or other controls.
+- Accessibility: the existing reduced-motion preference applies. When reduced motion is active, confetti is omitted or substantially reduced while the announcement remains clear.
+- Lifecycle: the animation starts with the announcement, completes cleanly, and releases its resources on completion, reset, new draw, or unmount. Repeated draws start a fresh animation only after the previous one has completed or been cleanly replaced; effects must not accumulate or overlap.
+- Performance: follow the project's existing animation conventions; prefer lightweight or GPU-accelerated rendering; avoid layout thrashing and persistent timers or listeners; keep the effect subordinate to the announcement and cat animation.
+- Responsiveness: scale with the viewport and container, respect mobile safe areas, and avoid layout shift on supported screen sizes and devices.
+
+### 15.3 Updated application workflow
+
+1. Open the application.
+2. Review or edit the entry list.
+3. Configure the draw duration.
+4. Configure the number of selections.
+5. Start the draw.
+6. The existing selection animation runs.
+7. The application selects the configured number of unique entries.
+8. The selected entries are announced using the existing announcement component, all in one banner, one per line.
+9. Confetti plays alongside the announcement.
+10. All selected entries are recorded in the selection history.
+
+### 15.4 Acceptance criteria
+
+**Terminology**
+
+- Raffle-specific "Winner" and "Winners" wording is removed from the application interface.
+- "Participant" and "Participants" are replaced with generic entry terminology.
+- Entry management uses consistent generic terminology.
+- The announcement uses "Selected Entry" or another appropriate neutral label.
+- Selection configuration uses neutral terminology.
+- Selection history uses neutral terminology.
+- No existing functionality is broken by terminology changes.
+
+**Confetti announcement**
+
+- Confetti animation plays when entries are successfully selected and announced.
+- The confetti animation accompanies the existing announcement component.
+- The selected entries' names remain clearly visible, one per line in the banner.
+- Multiple selected entries are announced correctly in a single banner.
+- Confetti is synchronized with the single announcement and is not replayed per line.
+- The animation does not interfere with selection logic.
+- The animation performs smoothly on supported devices.
+- Repeated draws do not create accumulating or unwanted animation effects.
+
+### 15.5 Integration and implementation notes
+
+- Review the existing application UI and source code before changing terminology.
+- Update existing components rather than creating duplicate announcement or entry-management components.
+- Search the entire application for hardcoded raffle-specific terminology, including buttons, labels, dialogs, tooltips, notifications, and empty states. Include aria-labels and screen-reader text.
+- Update internal variable names, types, and data models only when necessary and safe. Avoid unnecessary refactoring or breaking existing persisted data.
+- Preserve the existing cat animation, draw mechanics, duration configuration, selection-count functionality, and selection history behavior.
+- Ensure the confetti animation works with the existing announcement system.
+- Follow the project's existing animation and styling conventions.
+- Do not introduce unrelated visual or functional changes.

@@ -61,7 +61,7 @@ export function ParticipantManager({
   return (
     <div className="manager">
       <div className="manager__head">
-        <span className="field__label">Participants</span>
+        <span className="field__label">Entries</span>
         <span className="muted">
           {participants.length} / {max}
         </span>
@@ -69,7 +69,7 @@ export function ParticipantManager({
 
       {participants.length === 0 ? (
         <p className="manager__empty">
-          No participants yet. Add a name below or replace the list above.
+          No entries yet. Add a name below or replace the list above.
         </p>
       ) : (
         <ul className="manager__list">
@@ -129,7 +129,7 @@ export function ParticipantManager({
           value={newName}
           onChange={(event) => setNewName(event.target.value)}
           placeholder="Add a name"
-          aria-label="Add participant name"
+          aria-label="Add entry name"
         />
         <button
           type="submit"
@@ -147,7 +147,7 @@ export function ParticipantManager({
       )}
 
       <p className="hint">
-        Duplicate names stay separate entries. Editing keeps the participant&apos;s
+        Duplicate names stay separate entries. Editing keeps the entry&apos;s
         identity; removing updates the eligible pool.
       </p>
     </div>
