@@ -786,14 +786,14 @@ export default function App() {
         </div>
         <div className="stats">
           <span>
-            <span className="stats__label">Chosen: </span>
+            <span className="stats__label">Picks: </span>
             {session.winnerCount}
           </span>
           <span className="stats__sep" aria-hidden="true">
             ·
           </span>
           <span>
-            <span className="stats__label">In draw: </span>
+            <span className="stats__label">Entries: </span>
             {session.winnerHandling === "keep"
               ? session.participants.length
               : session.eligibleIds.length}
