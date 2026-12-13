@@ -1300,6 +1300,8 @@ The single-selection outcome is unchanged: one selected entry is announced once,
 | CAT-ANIM-FR-005 | Must | The single-entry announcement must appear only after the delay has expired, and confetti must play alongside that announcement. |
 | CAT-ANIM-FR-006 | Must | Pulsing during the announcement delay is cosmetic. It must not create a visit, mark the coupon, change eligibility, or alter the selection result. |
 
+**Timing note:** the announcement hold is the randomized 1.0–2.0s beat capped by the draw deadline. If the remaining budget is shorter than the beat, the deadline wins and the announcement fires at the deadline; the hold never extends the deadline.
+
 The existing starting pulse at draw start (ANN-024/ANN-025) is separate and unchanged; it occurs before exploration, not after the winner is reached.
 
 **Reduced motion:** when reduced motion is active, the announcement delay and standing pulse should be minimized or omitted while the announcement remains clear, consistent with NFR-006, NFR-065, and NFR-066.

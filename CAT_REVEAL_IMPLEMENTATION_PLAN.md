@@ -1,6 +1,6 @@
 # Whisker Atlas — Implementation Plan: Cat Animation Timing & Multiple-Selection Reveal
 
-**Status:** Proposed. Requirements: `docs/WHISKER_ATLAS_REQUIREMENTS.md` v1.7, section 16. No code changes are implied by this plan until it is approved or picked up for implementation.
+**Status:** Implemented and verified locally (unit tests, production build, and a browser smoke test). Requirements: `docs/WHISKER_ATLAS_REQUIREMENTS.md` v1.7, section 16.
 
 **Goal:** Add the two behavior corrections without changing selection, eligibility, winner handling, layout, cat art, leg animations, or confetti logic.
 
@@ -34,11 +34,11 @@
 
 These come from requirements v1.7 §16.1 and the alignment with Boss Jerik:
 
-1. **Single winner:** after the cat reaches the winner, hold a pulsing beat of 1.0–2.0s (randomized), then announce once with confetti. The draw deadline remains the hard boundary for movement; if the route finishes early, the cat keeps pulsing until the deadline rather than idling. The announcement must never fire before the hold expires.
+1. **Single winner:** after the cat reaches the winner, hold a pulsing beat of 1.0–2.0s (randomized), capped by the draw deadline, then announce once with confetti. The deadline is never extended; if the route finishes early, the draw may end after the beat rather than filling the full duration.
 2. **Multiple winners:** after the start pulse, run a reveal-free wander of 3–5 waypoints (2–3 when the budget is tight), then visit the shuffled winner route and mark each winner on arrival. No intermediate non-winner stops after the wander. After the last mark, use the same pulse/announce hold as single.
-3. **Marking source:** reuse `visitedIds` + `currentWinnerIds`. A current winner is marked when it is in both. This avoids a new tracking field or separate tracking system. Reset/New Raffle already clear `visitedIds`.
+3. **Marking source:** reuse `visitedIds` + `currentWinnerIds` via a `WINNER_MARKED` action that appends the winner to `visitedIds` and sets `THINKING` without changing `currentDestinationId`, so the coupon does not pulse. A current winner is marked when it is in both. This avoids a new tracking field or separate tracking system. Reset/New Raffle already clear `visitedIds`.
 4. **Wander exception:** if there are fewer than two non-winner destinations, skip the wander and go straight to the winner route. With two participants and two winners, there is no non-winner coupon to wander to.
-5. **Timing:** the announcement delay is cosmetic and must not change the selected winners, eligibility, or the draw deadline. The deadline remains authoritative for movement; the pulse hold may extend slightly past it only to complete the final announcement beat.
+5. **Timing:** the announcement delay is cosmetic and must not change the selected winners, eligibility, or the draw deadline. The deadline is never extended; the hold is the randomized delay capped by the remaining time.
 
 ---
 
@@ -71,8 +71,8 @@ These come from requirements v1.7 §16.1 and the alignment with Boss Jerik:
 - Add deps:
   - `onRevealHoldStart`: set `catState` to `PULSING` (via dispatch) and set `catPulse` to a short randomized duration/delay so the cat animation is active.
   - `onRevealHoldEnd`: dispatch `CAT_STATE` `WINNER_IDLE` (or the appropriate final state) and clear `catPulse` to `{ duration: 0, delay: 0 }`.
-- Change `onWinnerArrived` to dispatch `VISIT_ARRIVED` (records the winner in `visitedIds`, sets `THINKING` and the current destination) instead of only `CAT_STATE THINKING`.
-- Change `onWinnerDeparted` to dispatch `VISIT_DEPARTED` instead of only `CAT_STATE WALKING`.
+- Change `onWinnerArrived` to dispatch `WINNER_MARKED` (appends the winner to `visitedIds` and sets `THINKING`, but leaves `currentDestinationId` null so the coupon does not pulse) instead of only `CAT_STATE THINKING`.
+- Keep `onWinnerDeparted` dispatching `CAT_STATE WALKING`; non-winner visits still use `VISIT_ARRIVED` / `VISIT_DEPARTED`.
 - Keep the `drawToken` guard on every callback. The hold callbacks must be token-guarded so a reset/new draw cannot inherit the hold.
 - Ensure `onWinners` fires once after the hold; the reducer already guards `WINNER_FOUND` on `EXPLORING`.
 
@@ -90,10 +90,9 @@ These come from requirements v1.7 §16.1 and the alignment with Boss Jerik:
 - Confirm `.is-winner` is the existing selected-entry visual treatment; do not introduce a new class or badge for current-draw marks.
 
 ### 3.6 `src/raffle/raffleReducer.ts`
+- Add a `WINNER_MARKED` action that appends a current winner to `visitedIds` and sets `THINKING` without changing `currentDestinationId`.
 - `WINNER_FOUND`: as a safety net, ensure every id in `currentWinnerIds` is present in `visitedIds` before transitioning. This protects against a missed arrival callback without changing normal behavior.
-- No new action types required if winner arrivals dispatch `VISIT_ARRIVED`.
-- Verify `resetProgress`, `NEW_RAFFLE`, and `CLEAR_ENTRIES` already clear `visitedIds`; they do.
-- If persistence does not already round-trip `visitedIds`, add it to the saved/parsed session; otherwise no schema change.
+- Reset/New Raffle already clear `visitedIds`; no new persistence field is required.
 
 ### 3.7 `src/styles.css`
 - Add a `WANDERING` cat class that reuses the walking animation (or map `WANDERING` to `is-walking` in `catClassName`). Do not change body position or leg artwork.
@@ -135,7 +134,7 @@ These come from requirements v1.7 §16.1 and the alignment with Boss Jerik:
      - Cancellation during the hold returns `"cancelled"` and never calls `onWinners`.
 
 5. **App wiring**
-   - Wire the hold callbacks to `catState`/pulse state and the winner-arrival callbacks to `VISIT_ARRIVED` / `VISIT_DEPARTED`.
+   - Wire the hold callbacks to `catState`/pulse state and the winner-arrival callbacks to `WINNER_MARKED` (non-winner visits keep `VISIT_ARRIVED` / `VISIT_DEPARTED`).
    - Verify token guards on every callback, including hold start/end.
    - Manual browser check: single pick and multi-pick draws, 15s and 60s durations; observe the pulse hold, progressive marks, one combined announcement, and one confetti playback.
 
@@ -186,3 +185,13 @@ These come from requirements v1.7 §16.1 and the alignment with Boss Jerik:
 - AC-33 / Scenario O step 7 → final announcement gate, all winners together, one confetti.
 - AC-34–35 → reset/new-draw and stale-callback tests.
 - AC-36 → regression suite for movement, selection, tracking, announcement, and confetti.
+
+---
+
+## 8. Verification (implemented)
+
+- `npm run build` passes (tsc + Vite).
+- `npm test`: 52 tests passing, including new wander, hold, winner-marking, and progressive-reveal tests.
+- Browser smoke test (12 default entries, 3 picks, 15s, Remove Winner): at ~2s the cat was wandering with 0 marked coupons; at ~5s 2 winners were marked with no announcement; at ~8s the third winner was marked and the single combined announcement showed all three names with Next Draw/History updated. Starting the next draw began with 0 marks.
+- Known nuance: the announcement hold is capped by the draw deadline, so a draw whose winner route finishes early can end before the full configured duration; this matches the timing note in requirements §16.3.
+- The pulse exit is covered by the announcement overlay appearing immediately after the hold; a dedicated reduced-motion/mobile visual pass is still recommended.

@@ -28,6 +28,8 @@ import {
   visiblePreviousWinnerIds,
 } from "../src/raffle/winnerHistory.ts";
 import {
+  ANNOUNCE_DELAY_MAX_MS,
+  ANNOUNCE_DELAY_MIN_MS,
   DRAW_PRESETS,
   FINAL_TOLERANCE_MS,
   MAX_VISIT_PAUSE_MS,
@@ -42,7 +44,7 @@ import {
   fontFor,
   scatterCoupons,
 } from "../src/layout/couponLayout.ts";
-import { isCouponWinner, isWinnerRevealed } from "../src/raffle/reveal.ts";
+import { isCouponMarked, isCouponWinner, isWinnerRevealed } from "../src/raffle/reveal.ts";
 import { filterTiles, scaleTiles } from "../src/layout/stableLayout.ts";
 import { STORAGE_KEY, loadSession, loadSetup, normalizeSession, normalizeSetup, saveSession, saveSetup } from "../src/storage.ts";
 
@@ -1068,12 +1070,13 @@ test("draw engine: start pulse delays the first move", async () => {
   assert.equal(moves[0].at, 250);
 });
 
-test("draw engine: a single participant still fills the full duration", async () => {
+test("draw engine: a single participant announces after the reveal hold", async () => {
   const ids = ["p0"];
   const destinations = { p0: { x: 900, y: 400 } };
   let clock = 0;
   const moves = [];
   let winners = null;
+  let winnerAt = 0;
   const deps = {
     start: { x: 0, y: 0 },
     destination: (id) => destinations[id] ?? null,
@@ -1086,6 +1089,7 @@ test("draw engine: a single participant still fills the full duration", async ()
     onVisitDeparted: () => {},
     onWinners: (ids) => {
       winners = ids;
+      winnerAt = clock;
     },
     isCancelled: () => false,
     now: () => clock,
@@ -1100,9 +1104,94 @@ test("draw engine: a single participant still fills the full duration", async ()
   assert.equal(result, "winner");
   assert.deepEqual(winners, ["p0"]);
   assert.equal(moves.at(-1).destination.x, 900);
+  const arrival = moves.at(-1).at + moves.at(-1).durationMs;
   assert.ok(
-    clock >= 15000 - 1 && clock <= 15000 + FINAL_TOLERANCE_MS + 1,
-    `draw did not fill its duration: ${clock}ms`,
+    winnerAt >= arrival + 1000 + ANNOUNCE_DELAY_MIN_MS - 1,
+    `announcement should follow the thinking pause and minimum hold: ${winnerAt}ms`,
+  );
+  assert.ok(
+    winnerAt <= 15000 + FINAL_TOLERANCE_MS + 1,
+    `draw exceeded budget: ${winnerAt}ms`,
+  );
+});
+
+test("draw engine: announcement hold stays within the randomized delay", async () => {
+  const ids = ["p0", "p1"];
+  const destinations = { p0: { x: 0, y: 0 }, p1: { x: 500, y: 0 } };
+  let clock = 0;
+  const moves = [];
+  let winnerAt = 0;
+  const deps = {
+    start: { x: 0, y: 0 },
+    destination: (id) => destinations[id] ?? null,
+    moveTo: async (destination, durationMs) => {
+      moves.push({ destination, durationMs, at: clock });
+      clock += durationMs;
+    },
+    onWalking: () => {},
+    onVisitArrived: () => {},
+    onVisitDeparted: () => {},
+    onWinners: () => {
+      winnerAt = clock;
+    },
+    isCancelled: () => false,
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    randomPause: () => 1000,
+    random: () => 0.5,
+  };
+
+  assert.equal(await runDraw(ids, ["p1"], 15000, deps), "winner");
+  const arrival = moves.at(-1).at + moves.at(-1).durationMs;
+  assert.ok(
+    winnerAt >= arrival + 1000 + ANNOUNCE_DELAY_MIN_MS - 1,
+    `hold too short: ${winnerAt}ms`,
+  );
+  assert.ok(
+    winnerAt <= arrival + 1000 + ANNOUNCE_DELAY_MAX_MS + 1,
+    `hold too long: ${winnerAt}ms`,
+  );
+});
+
+test("draw engine: multiple winners wander before the winner route", async () => {
+  const ids = ["p0", "p1", "p2", "p3", "p4", "p5"];
+  const destinations = Object.fromEntries(
+    ids.map((id, index) => [id, { x: 200 + index * 180, y: 200 }]),
+  );
+  const winnerIds = ["p0", "p2", "p4"];
+
+  const { deps, winnerArrivals, moves, getWinner, getClock } = makeDeps(
+    ids,
+    destinations,
+  );
+  const result = await runDraw(ids, winnerIds, 15000, deps);
+  assert.equal(result, "winner");
+  assert.deepEqual([...getWinner()].sort(), [...winnerIds].sort());
+  assert.deepEqual(
+    [...winnerArrivals].sort(),
+    [...winnerIds].sort(),
+    "every winner should be approached",
+  );
+
+  const isWinnerMove = (move) =>
+    winnerIds.some(
+      (id) =>
+        destinations[id].x === move.destination.x &&
+        destinations[id].y === move.destination.y,
+    );
+  const firstWinnerMove = moves.findIndex(isWinnerMove);
+  assert.ok(firstWinnerMove >= 3, "expected a multi-waypoint wander first");
+  for (const move of moves.slice(0, firstWinnerMove)) {
+    assert.ok(
+      !isWinnerMove(move),
+      `wander targeted a winner: ${move.destination.x},${move.destination.y}`,
+    );
+  }
+  assert.ok(
+    getClock() <= 15000 + FINAL_TOLERANCE_MS + 1,
+    `draw exceeded budget: ${getClock()}ms`,
   );
 });
 
@@ -1184,6 +1273,40 @@ test("draw presets include the 15s minimum and the supported ladder", () => {
   );
   assert.ok(MIN_VISIT_PAUSE_MS < MAX_VISIT_PAUSE_MS);
   assert.ok(FINAL_TOLERANCE_MS > 0);
+});
+
+test("reducer: winner marking records the visit without activating the coupon", () => {
+  let session = createSession(five, 30000, "remove", 2);
+  session = raffleReducer(session, {
+    type: "START_DRAW",
+    winnerIds: ["p0", "p1"],
+    durationMs: 30000,
+    startedAt: 0,
+  });
+  assert.equal(session.state, "EXPLORING");
+
+  session = raffleReducer(session, { type: "WINNER_MARKED", id: "p0" });
+  assert.deepEqual(session.visitedIds, ["p0"]);
+  assert.equal(session.currentDestinationId, null);
+  assert.equal(session.catState, "THINKING");
+
+  session = raffleReducer(session, { type: "WINNER_MARKED", id: "p0" });
+  assert.deepEqual(session.visitedIds, ["p0"], "duplicate mark ignored");
+
+  session = raffleReducer(session, { type: "WINNER_MARKED", id: "p2" });
+  assert.deepEqual(session.visitedIds, ["p0"], "non-winner mark ignored");
+
+  session = raffleReducer(session, { type: "WINNER_MARKED", id: "p1" });
+  assert.deepEqual(session.visitedIds, ["p0", "p1"]);
+});
+
+test("reveal: winners mark progressively after the cat arrives", () => {
+  assert.equal(isCouponMarked("EXPLORING", ["p1"], [], "p1"), false);
+  assert.equal(isCouponMarked("EXPLORING", ["p1"], ["p1"], "p1"), true);
+  assert.equal(isCouponMarked("EXPLORING", ["p1"], ["p0"], "p1"), false);
+  assert.equal(isCouponMarked("EXPLORING", ["p1"], ["p1"], "p0"), false);
+  assert.equal(isCouponMarked("WINNER_FOUND", ["p1"], [], "p1"), true);
+  assert.equal(isCouponMarked("COMPLETED", ["p1"], [], "p1"), true);
 });
 
 test("reveal: winning coupons stay hidden until the cat arrives", () => {

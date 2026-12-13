@@ -7,6 +7,8 @@ export const MAX_MOVE_MS = 5000;
 export const BASE_SPEED = 260;
 export const MAX_SPEED = 1800;
 export const FINAL_TOLERANCE_MS = 350;
+export const ANNOUNCE_DELAY_MIN_MS = 1000;
+export const ANNOUNCE_DELAY_MAX_MS = 2000;
 export const MIN_START_PULSE_MS = 350;
 export const MAX_START_PULSE_MS = 900;
 
@@ -31,6 +33,9 @@ export interface DrawDeps {
   /** Winner arrivals do not pulse the coupon, so the winner stays hidden. */
   onWinnerArrived?(id: string): void;
   onWinnerDeparted?(id: string): void;
+  onWandering?(): void;
+  onRevealHoldStart?(): void;
+  onRevealHoldEnd?(): void;
   onWinners(ids: string[]): void;
   isCancelled(): boolean;
   startPulseMs?: number;
@@ -121,6 +126,37 @@ export async function runDraw(
     return total;
   };
 
+  const planWander = (from: Point, remaining: number): string[] => {
+    if (uniqueWinners.length < 2) return [];
+    const candidates = shuffled(
+      eligibleIds.filter(
+        (id) => !winnerOrder.includes(id) && id !== currentId,
+      ),
+      random,
+    )
+      .map((id) => ({ id, point: deps.destination(id) }))
+      .filter(
+        (entry): entry is { id: string; point: Point } =>
+          entry.point !== null,
+      );
+    if (candidates.length < 2) return [];
+
+    for (const count of [5, 4, 3, 2]) {
+      if (candidates.length < count) continue;
+      const route = candidates.slice(0, count);
+      let cursor = from;
+      let travel = 0;
+      for (const entry of route) {
+        travel += clampMove((distance(cursor, entry.point) / speed) * 1000);
+        cursor = entry.point;
+      }
+      const cost =
+        travel + routeDuration(cursor, winnerOrder) + FINAL_TOLERANCE_MS;
+      if (cost <= remaining) return route.map((entry) => entry.id);
+    }
+    return [];
+  };
+
   const goWinners = async (): Promise<DrawResult> => {
     let cursor = current;
     for (let index = 0; index < winnerOrder.length; index += 1) {
@@ -128,6 +164,7 @@ export async function runDraw(
       const id = winnerOrder[index];
       const dest = destinations.get(id);
       if (!dest) return "cancelled";
+      const isLastWinner = index === winnerOrder.length - 1;
 
       const remaining = deadline - now();
       let duration = clampMove((distance(cursor, dest) / speed) * 1000);
@@ -165,17 +202,40 @@ export async function runDraw(
         await sleep(pauseMs);
         if (deps.isCancelled()) return "cancelled";
       }
-      deps.onWinnerDeparted?.(id);
+      if (!isLastWinner) deps.onWinnerDeparted?.(id);
     }
 
-    const wait = deadline - now();
+    const announceDelay =
+      ANNOUNCE_DELAY_MIN_MS +
+      random() * (ANNOUNCE_DELAY_MAX_MS - ANNOUNCE_DELAY_MIN_MS);
+    const holdEnd = Math.min(deadline, now() + announceDelay);
+    const wait = holdEnd - now();
     if (wait > 0) {
+      deps.onRevealHoldStart?.();
       await sleep(wait);
       if (deps.isCancelled()) return "cancelled";
+      deps.onRevealHoldEnd?.();
     }
     deps.onWinners([...winnerIds]);
     return "winner";
   };
+
+  if (uniqueWinners.length > 1) {
+    const wanderIds = planWander(current, deadline - now());
+    if (wanderIds.length > 0) {
+      deps.onWandering?.();
+      for (const id of wanderIds) {
+        if (deps.isCancelled()) return "cancelled";
+        const dest = deps.destination(id);
+        if (!dest) return "cancelled";
+        const duration = clampMove((distance(current, dest) / speed) * 1000);
+        await deps.moveTo(dest, duration);
+        if (deps.isCancelled()) return "cancelled";
+        current = dest;
+      }
+    }
+    return goWinners();
+  }
 
   const winnerRouteFrom = (from: Point): number =>
     routeDuration(from, winnerOrder) + FINAL_TOLERANCE_MS;

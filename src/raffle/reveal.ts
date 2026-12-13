@@ -20,3 +20,19 @@ export function isCouponWinner(
 ): boolean {
   return isWinnerRevealed(state) && currentWinnerIds.includes(tileId);
 }
+
+/**
+ * Progressive reveal for the current draw: a selected winner is marked once
+ * the cat has arrived at it, before the final announcement. Post-arrival
+ * states show all current winners through the existing gate.
+ */
+export function isCouponMarked(
+  state: RaffleState,
+  currentWinnerIds: readonly string[],
+  visitedIds: readonly string[],
+  tileId: string,
+): boolean {
+  if (!currentWinnerIds.includes(tileId)) return false;
+  if (isWinnerRevealed(state)) return true;
+  return state === "EXPLORING" && visitedIds.includes(tileId);
+}

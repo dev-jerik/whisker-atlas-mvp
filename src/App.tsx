@@ -35,7 +35,7 @@ import {
   MIN_DRAW_MS,
 } from "./raffle/raffleReducer";
 import { MAX_PARTICIPANTS, inspectNames, parseParticipants } from "./raffle/participants";
-import { isCouponWinner } from "./raffle/reveal";
+import { isCouponMarked } from "./raffle/reveal";
 import { selectWinners } from "./raffle/winnerSelection";
 import { visiblePreviousWinnerIds as getVisiblePreviousWinnerIds } from "./raffle/winnerHistory";
 import { resumeRemainingMs } from "./raffle/timing";
@@ -522,15 +522,33 @@ export default function App() {
             dispatch({ type: "VISIT_DEPARTED", id });
           }
         },
-        onWinnerArrived: () => {
+        onWandering: () => {
           if (token === drawToken.current) {
-            dispatch({ type: "CAT_STATE", catState: "THINKING" });
+            dispatch({ type: "CAT_STATE", catState: "WANDERING" });
+          }
+        },
+        onWinnerArrived: (id) => {
+          if (token === drawToken.current) {
+            dispatch({ type: "WINNER_MARKED", id });
           }
         },
         onWinnerDeparted: () => {
           if (token === drawToken.current) {
             dispatch({ type: "CAT_STATE", catState: "WALKING" });
           }
+        },
+        onRevealHoldStart: () => {
+          if (token !== drawToken.current) return;
+          dispatch({ type: "CAT_STATE", catState: "PULSING" });
+          setCatPulse({
+            duration: 450 + Math.random() * 300,
+            delay: 0,
+          });
+        },
+        onRevealHoldEnd: () => {
+          if (token !== drawToken.current) return;
+          dispatch({ type: "CAT_STATE", catState: "WINNER_IDLE" });
+          setCatPulse({ duration: 0, delay: 0 });
         },
         onWinners: (ids) => {
           if (token === drawToken.current) {
@@ -744,7 +762,9 @@ export default function App() {
 
   const catClassName = [
     "cat",
-    session.catState === "WALKING" ? "is-walking" : "",
+    session.catState === "WALKING" || session.catState === "WANDERING"
+      ? "is-walking"
+      : "",
     session.catState === "THINKING" ? "is-thinking" : "",
     session.catState === "WINNER_IDLE" ? "is-winner-idle" : "",
     session.catState === "PULSING" ? "is-pulsing" : "",
@@ -818,9 +838,10 @@ export default function App() {
                     (session.catState === "THINKING" ||
                       session.catState === "WINNER_IDLE")
                   }
-                  winner={isCouponWinner(
+                  winner={isCouponMarked(
                     session.state,
                     session.currentWinnerIds,
+                    session.visitedIds,
                     tile.id,
                   )}
                   previousWinner={

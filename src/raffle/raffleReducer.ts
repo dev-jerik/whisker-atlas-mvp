@@ -33,6 +33,7 @@ export type RaffleAction =
   | { type: "CAT_STATE"; catState: CatState }
   | { type: "VISIT_ARRIVED"; id: string }
   | { type: "VISIT_DEPARTED"; id: string }
+  | { type: "WINNER_MARKED"; id: string }
   | { type: "WINNER_FOUND"; winnerIds: string[] }
   | { type: "WAITING_FOR_NEXT" }
   | { type: "NEXT_DRAW" }
@@ -328,6 +329,19 @@ export function raffleReducer(
       };
     }
 
+    case "WINNER_MARKED": {
+      // Record the winner as marked without changing the current destination,
+      // so the coupon does not start its visit pulse while the cat is there.
+      if (session.state !== "EXPLORING") return session;
+      if (!session.currentWinnerIds.includes(action.id)) return session;
+      if (session.visitedIds.includes(action.id)) return session;
+      return {
+        ...session,
+        visitedIds: [...session.visitedIds, action.id],
+        catState: "THINKING",
+      };
+    }
+
     case "WINNER_FOUND": {
       if (session.state !== "EXPLORING") return session;
       const winnerIds = [...new Set(action.winnerIds)];
@@ -364,6 +378,7 @@ export function raffleReducer(
         state: isFinal ? "COMPLETED" : "WINNER_FOUND",
         eligibleIds,
         winnerHistory,
+        visitedIds: [...new Set([...session.visitedIds, ...winnerIds])],
         catState: "WINNER_IDLE",
         currentDestinationId: winnerIds[winnerIds.length - 1],
         drawDeadline: null,
