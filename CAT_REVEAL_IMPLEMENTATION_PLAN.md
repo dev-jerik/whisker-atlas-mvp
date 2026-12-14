@@ -1,6 +1,6 @@
 # Whisker Atlas — Implementation Plan: Cat Animation Timing & Multiple-Selection Reveal
 
-**Status:** Implemented and verified locally (unit tests, production build, and a browser smoke test). Requirements: `docs/WHISKER_ATLAS_REQUIREMENTS.md` v1.7, section 16.
+**Status:** Implemented and verified locally (54 unit tests, production build, and browser smoke tests). Requirements: `docs/WHISKER_ATLAS_REQUIREMENTS.md` remains v1.6 and is intentionally not updated; this plan records the implementation only.
 
 **Goal:** Add the two behavior corrections without changing selection, eligibility, winner handling, layout, cat art, leg animations, or confetti logic.
 
@@ -34,11 +34,12 @@
 
 These come from requirements v1.7 §16.1 and the alignment with Boss Jerik:
 
-1. **Single winner:** after the cat reaches the winner, hold a pulsing beat of 1.0–2.0s (randomized), capped by the draw deadline, then announce once with confetti. The deadline is never extended; if the route finishes early, the draw may end after the beat rather than filling the full duration.
-2. **Multiple winners:** after the start pulse, run a reveal-free wander of 3–5 waypoints (2–3 when the budget is tight), then visit the shuffled winner route and mark each winner on arrival. No intermediate non-winner stops after the wander. After the last mark, use the same pulse/announce hold as single.
-3. **Marking source:** reuse `visitedIds` + `currentWinnerIds` via a `WINNER_MARKED` action that appends the winner to `visitedIds` and sets `THINKING` without changing `currentDestinationId`, so the coupon does not pulse. A current winner is marked when it is in both. This avoids a new tracking field or separate tracking system. Reset/New Raffle already clear `visitedIds`.
-4. **Wander exception:** if there are fewer than two non-winner destinations, skip the wander and go straight to the winner route. With two participants and two winners, there is no non-winner coupon to wander to.
-5. **Timing:** the announcement delay is cosmetic and must not change the selected winners, eligibility, or the draw deadline. The deadline is never extended; the hold is the randomized delay capped by the remaining time.
+1. **Single winner:** after the cat reaches the winner, wait until its target (about 45% of the draw), then pulse to the deadline and announce once with confetti. The deadline is never extended and the draw fills the full duration.
+2. **Multiple winners:** precompute a shuffled winner order and schedule each mark across the draw (18%–82% for three or more, 25%/80% for two). Before each mark, run a reveal-free wander (up to 3 waypoints, 6s cap, before the first; up to 4 waypoints, 12s cap, between winners) so the cat moves and the marks are separated. At each winner, the cat waits for its target before marking; after the last target it holds to the deadline, then announces all winners once. Duration minimums: 30s for 2–4 winners, 45s for 5+; the reducer and controls auto-bump a shorter request.
+3. **Feint:** before most marks (85% for the first, 65% after), the cat heads toward a different, still-unmarked winner, stops beside it, pauses/thinks, then turns to the winner it actually marks. The feint winner is not marked and is marked later, so the marks are not a clean sequence. The feint path + pause must fit the mark budget; otherwise the normal wander is used. Recorded through `onFeint` for tests.
+4. **Marking source:** reuse `visitedIds` + `currentWinnerIds` via a `WINNER_MARKED` action that appends the winner to `visitedIds` and sets `THINKING` without changing `currentDestinationId`, so the coupon does not pulse. A current winner is marked when it is in both. This avoids a new tracking field or separate tracking system. Reset/New Raffle already clear `visitedIds`.
+5. **Wander exception:** if there are fewer than two non-winner destinations, skip the wander and go straight to the winner route. With two participants and two winners, there is no non-winner coupon to wander to.
+6. **Timing:** mark targets and the final hold must not change the selected winners, eligibility, or the draw deadline. The deadline is authoritative; the draw fills it and announces once at the end. The last winner is targeted at 82% of the draw (80% for two), leaving a final hold for the announcement.
 
 ---
 
@@ -60,8 +61,7 @@ These come from requirements v1.7 §16.1 and the alignment with Boss Jerik:
     - Choose 3–5 waypoints; if the route plus the reserved winner route would exceed the budget, retry with 2–3; if still too much, return an empty route (skip wander).
     - Shuffle destinations and pick the count; avoid repeating the immediate previous waypoint if possible.
 - In `runDraw`, after the start pulse:
-  - If `winnerIds.length > 1` and a non-empty wander route is planned, walk the waypoints with `onWalking` / `moveTo` and no visit events. Do not call `onWinnerArrived` or add visit records during wander.
-  - Then run the existing winner route (`goWinners`).
+  - If `winnerIds.length > 1`, precompute a shuffled visit order and per-winner targets (18%–82% of the draw, or 25%/80% for two). Before each winner, plan a non-winner wander within the budget to that target (up to 3 waypoints / 6s before the first; up to 4 / 12s between), walk it with `onWalking` / `moveTo` and no visit events, then move to the winner and wait for its target before marking it (`WINNER_MARKED`). After the last target, hold to the deadline and call `onWinners` once.
 - In `goWinners`, after the last winner arrival:
   - For both single and multiple winners, enter a pulse hold: dispatch/notify a new `onRevealHoldStart` callback, sleep the randomized announce delay (or until the deadline if longer), then notify `onRevealHoldEnd` and call `onWinners` once.
   - Keep the existing final tolerance and budget logic; the hold is outside the movement budget but must not delay the next draw beyond the announced beat.
@@ -191,7 +191,9 @@ These come from requirements v1.7 §16.1 and the alignment with Boss Jerik:
 ## 8. Verification (implemented)
 
 - `npm run build` passes (tsc + Vite).
-- `npm test`: 52 tests passing, including new wander, hold, winner-marking, and progressive-reveal tests.
-- Browser smoke test (12 default entries, 3 picks, 15s, Remove Winner): at ~2s the cat was wandering with 0 marked coupons; at ~5s 2 winners were marked with no announcement; at ~8s the third winner was marked and the single combined announcement showed all three names with Next Draw/History updated. Starting the next draw began with 0 marks.
-- Known nuance: the announcement hold is capped by the draw deadline, so a draw whose winner route finishes early can end before the full configured duration; this matches the timing note in requirements §16.3.
-- The pulse exit is covered by the announcement overlay appearing immediately after the hold; a dedicated reduced-motion/mobile visual pass is still recommended.
+- `npm test`: 54 tests passing, including scheduler tests for 4 winners / 30s and 5 winners / 45s, the reducer duration bump (2–4 winners → 30s, 5+ → 45s), and the existing winner-marking/progressive-reveal tests.
+- Browser smoke test, 4 picks / 15s requested: the controls auto-bumped the draw to 30s and showed the 30s hint. Marks appeared at ~6.5s, ~15.6s, ~18.6s, and ~27.7s; the single combined announcement appeared at ~30.7s; the cat ended `is-winner-idle` with no coupon stuck pulsing.
+- Browser smoke test, 5 picks / 30s requested: the controls auto-bumped the draw to 45s and showed the 45s hint. Marks appeared at ~9s, ~16s, and ~24s, continuing evenly toward the later targets.
+- Feint check (4 winners / 30s): the cat paused and thought near one unmarked winner, then marked a different winner; the first winner was marked much later. A separate 4/30 run marked at ~7.6s, ~12.6s, ~18.6s, and ~25.7s, with the announcement at ~30.7s and the cat ending winner-idle.
+- Reset Draw after a completed draw clears marks/picks and restores the normal coupons.
+- The pulse exit is covered by the announcement overlay and the cat returning to `is-winner-idle`; a dedicated reduced-motion/mobile visual pass is still recommended.

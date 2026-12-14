@@ -28,12 +28,12 @@ import {
   visiblePreviousWinnerIds,
 } from "../src/raffle/winnerHistory.ts";
 import {
-  ANNOUNCE_DELAY_MAX_MS,
-  ANNOUNCE_DELAY_MIN_MS,
   DRAW_PRESETS,
   FINAL_TOLERANCE_MS,
   MAX_VISIT_PAUSE_MS,
+  MIN_HESITATE_MS,
   MIN_VISIT_PAUSE_MS,
+  minDrawDurationForWinnerCount,
   runDraw,
 } from "../src/raffle/drawController.ts";
 import { remainingDrawTime, resumeRemainingMs } from "../src/raffle/timing.ts";
@@ -334,7 +334,7 @@ test("reducer: one winner is recorded, final winner completes, and Next Draw adv
   const found = raffleReducer(started, { type: "WINNER_FOUND", winnerIds: ["p0"] });
   assert.equal(found.state, "WINNER_FOUND");
   assert.equal(found.catState, "WINNER_IDLE");
-  assert.equal(found.currentDestinationId, "p0");
+  assert.equal(found.currentDestinationId, null, "no coupon should stay active in the final state");
   assert.equal(found.drawDeadline, null);
   assert.deepEqual(
     found.winnerHistory.map((entry) => entry.participantId),
@@ -514,6 +514,25 @@ test("reducer: multi-winner Keep Winner keeps the full pool and records repeats"
   assert.deepEqual(found2.eligibleIds, ["p0", "p1", "p2", "p3", "p4"]);
 });
 
+test("reducer: multiple winners require a longer draw duration", () => {
+  const many = people(["M1", "M2", "M3", "M4", "M5"]);
+  const session = createSession(many, 15000, "remove", 1);
+  const two = raffleReducer(session, { type: "SET_WINNER_COUNT", winnerCount: 2 });
+  assert.equal(two.winnerCount, 2);
+  assert.equal(two.drawDurationMs, 30000);
+
+  const four = raffleReducer(two, { type: "SET_WINNER_COUNT", winnerCount: 4 });
+  assert.equal(four.winnerCount, 4);
+  assert.equal(four.drawDurationMs, 30000);
+
+  const five = raffleReducer(four, { type: "SET_WINNER_COUNT", winnerCount: 5 });
+  assert.equal(five.winnerCount, 5);
+  assert.equal(five.drawDurationMs, 45000);
+
+  const clamped = raffleReducer(four, { type: "SET_DURATION", durationMs: 15000 });
+  assert.equal(clamped.drawDurationMs, 30000);
+});
+
 test("reducer: winner count is clamped and locked once a draw starts", () => {
   const session = createSession(three, 30000, "remove", 2);
   assert.equal(session.winnerCount, 2);
@@ -538,6 +557,7 @@ test("reducer: winner count is clamped and locked once a draw starts", () => {
     startedAt: 0,
   });
   assert.equal(started.winnerCount, 2);
+  assert.equal(started.drawDurationMs, 30000);
   assert.equal(
     raffleReducer(started, { type: "SET_WINNER_COUNT", winnerCount: 3 }),
     started,
@@ -942,6 +962,8 @@ function makeDeps(ids, destinations, { clock = 0, onWinners } = {}) {
   let current = clock;
   const visits = [];
   const winnerArrivals = [];
+  const winnerMarks = [];
+  const feints = [];
   const moves = [];
   let winner = null;
   const deps = {
@@ -955,9 +977,15 @@ function makeDeps(ids, destinations, { clock = 0, onWinners } = {}) {
     onVisitArrived: (id) => visits.push(id),
     onVisitDeparted: () => {},
     onWinnerArrived: (id) => {
-      winnerArrivals.push(id);
+      winnerArrivals.push({ id, at: current });
+    },
+    onWinnerMarked: (id) => {
+      winnerMarks.push({ id, at: current });
     },
     onWinnerDeparted: () => {},
+    onFeint: (feintId, targetId) => {
+      feints.push({ feintId, targetId, at: current });
+    },
     onWinners: (ids) => {
       winner = ids;
       onWinners?.(ids);
@@ -974,27 +1002,32 @@ function makeDeps(ids, destinations, { clock = 0, onWinners } = {}) {
     deps,
     visits,
     winnerArrivals,
+    winnerMarks,
+    feints,
     moves,
     getWinner: () => winner,
     getClock: () => current,
   };
 }
 
-test("draw engine: single winner is fixed, optional visits happen, and the budget holds", async () => {
+test("draw engine: single winner is fixed and the draw fills the full duration", async () => {
   const ids = ["p0", "p1", "p2", "p3", "p4"];
   const destinations = Object.fromEntries(
     ids.map((id, index) => [id, { x: 300 + index * 200, y: 200 }]),
   );
   const winnerId = "p4";
 
-  const { deps, visits, moves, getWinner, getClock } = makeDeps(ids, destinations);
+  const { deps, winnerMarks, moves, getWinner, getClock } = makeDeps(ids, destinations);
   const result = await runDraw(ids, [winnerId], 15000, deps);
   assert.equal(result, "winner");
   assert.deepEqual(getWinner(), [winnerId]);
-  assert.ok(visits.length > 0, "expected at least one optional visit");
-  assert.ok(!visits.includes(winnerId), "winner must not be an optional stop");
+  assert.deepEqual(winnerMarks.map((mark) => mark.id), [winnerId]);
   assert.equal(moves.at(-1).destination.x, destinations[winnerId].x);
   assert.equal(moves.at(-1).destination.y, destinations[winnerId].y);
+  assert.ok(
+    getClock() >= 15000 - 1,
+    `draw should run to the full deadline: ${getClock()}ms`,
+  );
   assert.ok(
     getClock() <= 15000 + FINAL_TOLERANCE_MS + 1,
     `draw exceeded budget: ${getClock()}ms`,
@@ -1013,7 +1046,7 @@ test("draw engine: multiple winners are all visited and announced once", async (
   assert.equal(result, "winner");
   assert.deepEqual([...getWinner()].sort(), [...winnerIds].sort());
   assert.deepEqual(
-    [...winnerArrivals].sort(),
+    winnerArrivals.map((entry) => entry.id).sort(),
     [...winnerIds].sort(),
     "every winner should be approached",
   );
@@ -1077,6 +1110,7 @@ test("draw engine: a single participant announces after the reveal hold", async 
   const moves = [];
   let winners = null;
   let winnerAt = 0;
+  let markedAt = 0;
   const deps = {
     start: { x: 0, y: 0 },
     destination: (id) => destinations[id] ?? null,
@@ -1087,6 +1121,9 @@ test("draw engine: a single participant announces after the reveal hold", async 
     onWalking: () => {},
     onVisitArrived: () => {},
     onVisitDeparted: () => {},
+    onWinnerMarked: () => {
+      markedAt = clock;
+    },
     onWinners: (ids) => {
       winners = ids;
       winnerAt = clock;
@@ -1106,8 +1143,12 @@ test("draw engine: a single participant announces after the reveal hold", async 
   assert.equal(moves.at(-1).destination.x, 900);
   const arrival = moves.at(-1).at + moves.at(-1).durationMs;
   assert.ok(
-    winnerAt >= arrival + 1000 + ANNOUNCE_DELAY_MIN_MS - 1,
-    `announcement should follow the thinking pause and minimum hold: ${winnerAt}ms`,
+    markedAt >= arrival + MIN_HESITATE_MS - 1,
+    `mark should follow the arrival hesitation: ${markedAt}ms`,
+  );
+  assert.ok(
+    winnerAt >= 15000 - 1,
+    `draw should run to the full deadline: ${winnerAt}ms`,
   );
   assert.ok(
     winnerAt <= 15000 + FINAL_TOLERANCE_MS + 1,
@@ -1115,65 +1156,55 @@ test("draw engine: a single participant announces after the reveal hold", async 
   );
 });
 
-test("draw engine: announcement hold stays within the randomized delay", async () => {
-  const ids = ["p0", "p1"];
-  const destinations = { p0: { x: 0, y: 0 }, p1: { x: 500, y: 0 } };
-  let clock = 0;
-  const moves = [];
-  let winnerAt = 0;
-  const deps = {
-    start: { x: 0, y: 0 },
-    destination: (id) => destinations[id] ?? null,
-    moveTo: async (destination, durationMs) => {
-      moves.push({ destination, durationMs, at: clock });
-      clock += durationMs;
-    },
-    onWalking: () => {},
-    onVisitArrived: () => {},
-    onVisitDeparted: () => {},
-    onWinners: () => {
-      winnerAt = clock;
-    },
-    isCancelled: () => false,
-    now: () => clock,
-    sleep: async (ms) => {
-      clock += ms;
-    },
-    randomPause: () => 1000,
-    random: () => 0.5,
-  };
-
-  assert.equal(await runDraw(ids, ["p1"], 15000, deps), "winner");
-  const arrival = moves.at(-1).at + moves.at(-1).durationMs;
-  assert.ok(
-    winnerAt >= arrival + 1000 + ANNOUNCE_DELAY_MIN_MS - 1,
-    `hold too short: ${winnerAt}ms`,
-  );
-  assert.ok(
-    winnerAt <= arrival + 1000 + ANNOUNCE_DELAY_MAX_MS + 1,
-    `hold too long: ${winnerAt}ms`,
-  );
-});
-
-test("draw engine: multiple winners wander before the winner route", async () => {
+test("draw engine: multiple winners interleave feints, wanders and marks", async () => {
   const ids = ["p0", "p1", "p2", "p3", "p4", "p5"];
   const destinations = Object.fromEntries(
     ids.map((id, index) => [id, { x: 200 + index * 180, y: 200 }]),
   );
   const winnerIds = ["p0", "p2", "p4"];
 
-  const { deps, winnerArrivals, moves, getWinner, getClock } = makeDeps(
-    ids,
-    destinations,
-  );
-  const result = await runDraw(ids, winnerIds, 15000, deps);
+  const {
+    deps,
+    winnerArrivals,
+    winnerMarks,
+    feints,
+    moves,
+    getWinner,
+    getClock,
+  } = makeDeps(ids, destinations);
+  const result = await runDraw(ids, winnerIds, 30000, deps);
   assert.equal(result, "winner");
   assert.deepEqual([...getWinner()].sort(), [...winnerIds].sort());
   assert.deepEqual(
-    [...winnerArrivals].sort(),
+    winnerMarks.map((mark) => mark.id).sort(),
     [...winnerIds].sort(),
-    "every winner should be approached",
+    "every winner should be marked once",
   );
+
+  assert.ok(feints.length >= 1, "expected at least one feint");
+  for (const feint of feints) {
+    assert.notEqual(feint.feintId, feint.targetId);
+    const mark = winnerMarks.find((entry) => entry.id === feint.feintId);
+    assert.ok(mark, "feint winner should be marked later");
+    assert.ok(
+      mark.at > feint.at,
+      "feint winner should not be marked during the feint",
+    );
+  }
+
+  const arrivalTime = new Map();
+  for (const mark of winnerMarks) {
+    const candidates = winnerArrivals.filter(
+      (entry) => entry.id === mark.id && entry.at <= mark.at + 1,
+    );
+    const last = candidates[candidates.length - 1];
+    assert.ok(last, `${mark.id} should be approached before marking`);
+    arrivalTime.set(mark.id, last.at);
+    assert.ok(
+      mark.at >= last.at + MIN_HESITATE_MS - 1,
+      `mark should follow the arrival hesitation: ${mark.id}`,
+    );
+  }
 
   const isWinnerMove = (move) =>
     winnerIds.some(
@@ -1182,15 +1213,124 @@ test("draw engine: multiple winners wander before the winner route", async () =>
         destinations[id].y === move.destination.y,
     );
   const firstWinnerMove = moves.findIndex(isWinnerMove);
-  assert.ok(firstWinnerMove >= 3, "expected a multi-waypoint wander first");
-  for (const move of moves.slice(0, firstWinnerMove)) {
+  if (firstWinnerMove > 0) {
+    for (const move of moves.slice(0, firstWinnerMove)) {
+      assert.ok(
+        !isWinnerMove(move),
+        `wander targeted a winner: ${move.destination.x},${move.destination.y}`,
+      );
+    }
+  }
+  assert.ok(
+    arrivalTime.get(winnerMarks[0].id) > 2000,
+    `first winner should not be immediate: ${arrivalTime.get(winnerMarks[0].id)}ms`,
+  );
+
+  const markMoveIndexes = winnerMarks.map((mark) => {
+    const index = moves.findLastIndex(
+      (move) =>
+        move.destination.x === destinations[mark.id].x &&
+        move.destination.y === destinations[mark.id].y &&
+        move.at + move.durationMs <= mark.at + 1,
+    );
+    assert.ok(index >= 0, `mark move should exist for ${mark.id}`);
+    return index;
+  });
+
+  const gapsWithWander = [];
+  for (let i = 1; i < markMoveIndexes.length; i += 1) {
+    const between = moves.slice(markMoveIndexes[i - 1] + 1, markMoveIndexes[i]);
+    if (between.some((move) => !isWinnerMove(move))) gapsWithWander.push(i);
+  }
+  assert.ok(
+    gapsWithWander.length >= 1,
+    "expected a feint or non-winner wander between winners",
+  );
+
+  assert.ok(
+    winnerMarks.at(-1).at < 30000 - FINAL_TOLERANCE_MS,
+    `last winner should be marked before the deadline: ${winnerMarks.at(-1).at}ms`,
+  );
+  assert.ok(
+    getClock() >= 30000 - 1,
+    `draw should run to the full deadline: ${getClock()}ms`,
+  );
+  assert.ok(
+    getClock() <= 30000 + FINAL_TOLERANCE_MS + 1,
+    `draw exceeded budget: ${getClock()}ms`,
+  );
+});
+
+test("draw engine: multiple winners schedule marks across the full draw", async () => {
+  const ids = ["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"];
+  const destinations = Object.fromEntries(
+    ids.map((id, index) => [id, { x: 200 + index * 150, y: 200 }]),
+  );
+  const winnerIds = ["p0", "p3", "p6", "p9"];
+
+  const { deps, winnerMarks, getClock } = makeDeps(ids, destinations);
+  const result = await runDraw(ids, winnerIds, 30000, deps);
+  assert.equal(result, "winner");
+  assert.equal(winnerMarks.length, 4);
+
+  const times = winnerMarks.map((mark) => mark.at).sort((a, b) => a - b);
+  assert.ok(
+    times[0] >= 4000,
+    `first mark should be delayed for suspense: ${times[0]}ms`,
+  );
+  assert.ok(
+    times[3] <= 26000,
+    `last mark should leave time for the final hold: ${times[3]}ms`,
+  );
+  for (let i = 1; i < times.length; i += 1) {
     assert.ok(
-      !isWinnerMove(move),
-      `wander targeted a winner: ${move.destination.x},${move.destination.y}`,
+      times[i] - times[i - 1] >= 2500,
+      `marks should be spread out, gap was ${times[i] - times[i - 1]}ms`,
     );
   }
   assert.ok(
-    getClock() <= 15000 + FINAL_TOLERANCE_MS + 1,
+    getClock() >= 30000 - 1,
+    `draw should run to the full deadline: ${getClock()}ms`,
+  );
+  assert.ok(
+    getClock() <= 30000 + FINAL_TOLERANCE_MS + 1,
+    `draw exceeded budget: ${getClock()}ms`,
+  );
+});
+
+test("draw engine: five winners spread marks over the longer draw", async () => {
+  const ids = Array.from({ length: 12 }, (_, index) => `q${index}`);
+  const destinations = Object.fromEntries(
+    ids.map((id, index) => [id, { x: 150 + index * 120, y: 220 }]),
+  );
+  const winnerIds = ["q0", "q2", "q4", "q7", "q11"];
+
+  const { deps, winnerMarks, getClock } = makeDeps(ids, destinations);
+  const result = await runDraw(ids, winnerIds, 45000, deps);
+  assert.equal(result, "winner");
+  assert.equal(winnerMarks.length, 5);
+
+  const times = winnerMarks.map((mark) => mark.at).sort((a, b) => a - b);
+  assert.ok(
+    times[0] >= 5000,
+    `first mark should be delayed for suspense: ${times[0]}ms`,
+  );
+  assert.ok(
+    times[4] <= 39000,
+    `last mark should leave time for the final hold: ${times[4]}ms`,
+  );
+  for (let i = 1; i < times.length; i += 1) {
+    assert.ok(
+      times[i] - times[i - 1] >= 4000,
+      `marks should be spread out, gap was ${times[i] - times[i - 1]}ms`,
+    );
+  }
+  assert.ok(
+    getClock() >= 45000 - 1,
+    `draw should run to the full deadline: ${getClock()}ms`,
+  );
+  assert.ok(
+    getClock() <= 45000 + FINAL_TOLERANCE_MS + 1,
     `draw exceeded budget: ${getClock()}ms`,
   );
 });
