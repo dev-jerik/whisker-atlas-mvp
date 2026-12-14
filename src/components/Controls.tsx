@@ -1,8 +1,5 @@
 import type { RaffleSession, WinnerHandlingMode } from "../types";
-import {
-  DRAW_PRESETS,
-  minDrawDurationForWinnerCount,
-} from "../raffle/drawController";
+import { DRAW_PRESETS } from "../raffle/drawController";
 import { ListEditor } from "./ListEditor";
 import { ParticipantManager } from "./ParticipantManager";
 
@@ -197,15 +194,6 @@ export function Controls({
                 ))}
               </select>
             </label>
-            {session.winnerCount >= 2 && (
-              <p className="hint">
-                Multiple winners use a slower{" "}
-                {Math.round(
-                  minDrawDurationForWinnerCount(session.winnerCount) / 1000,
-                )}
-                s+ draw.
-              </p>
-            )}
 
             <button
               type="button"

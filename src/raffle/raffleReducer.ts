@@ -6,12 +6,8 @@ import type {
 } from "../types.ts";
 import { MAX_PARTICIPANTS, createParticipant } from "./participants.ts";
 import { appendWinnerRecord, createWinnerRecord } from "./winnerHistory.ts";
-import {
-  MIN_DRAW_MS,
-  minDrawDurationForWinnerCount,
-} from "./drawController.ts";
 
-export { MIN_DRAW_MS };
+export const MIN_DRAW_MS = 15000;
 
 export type RaffleAction =
   | {
@@ -231,14 +227,9 @@ export function raffleReducer(
       if (!Number.isInteger(action.winnerCount) || action.winnerCount < 1) {
         return session;
       }
-      const winnerCount = clampedWinnerCount(session, action.winnerCount);
       return {
         ...session,
-        winnerCount,
-        drawDurationMs: Math.max(
-          session.drawDurationMs,
-          minDrawDurationForWinnerCount(winnerCount),
-        ),
+        winnerCount: clampedWinnerCount(session, action.winnerCount),
       };
     }
 
@@ -286,11 +277,7 @@ export function raffleReducer(
       ) {
         return session;
       }
-      const durationMs = Math.max(
-        action.durationMs,
-        minDrawDurationForWinnerCount(session.winnerCount),
-      );
-      return { ...session, drawDurationMs: durationMs };
+      return { ...session, drawDurationMs: action.durationMs };
     }
 
     case "START_DRAW": {
@@ -300,10 +287,6 @@ export function raffleReducer(
       if (winnerIds.length !== session.winnerCount) return session;
       if (!winnerIds.every((id) => session.eligibleIds.includes(id))) return session;
       if (action.durationMs < MIN_DRAW_MS) return session;
-      const durationMs = Math.max(
-        action.durationMs,
-        minDrawDurationForWinnerCount(session.winnerCount),
-      );
       return {
         ...session,
         state: "EXPLORING",
@@ -313,9 +296,9 @@ export function raffleReducer(
         visitedIds: [],
         drawNumber: session.drawNumber + 1,
         drawId: session.drawId + 1,
-        drawDurationMs: durationMs,
+        drawDurationMs: action.durationMs,
         drawStartedAt: action.startedAt,
-        drawDeadline: action.startedAt + durationMs,
+        drawDeadline: action.startedAt + action.durationMs,
         finishedByUser: false,
       };
     }
@@ -397,7 +380,7 @@ export function raffleReducer(
         winnerHistory,
         visitedIds: [...new Set([...session.visitedIds, ...winnerIds])],
         catState: "WINNER_IDLE",
-        currentDestinationId: null,
+        currentDestinationId: winnerIds[winnerIds.length - 1],
         drawDeadline: null,
       };
     }

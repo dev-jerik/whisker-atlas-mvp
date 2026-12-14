@@ -24,7 +24,6 @@ import {
   MAX_VISIT_PAUSE_MS,
   MIN_START_PULSE_MS,
   MIN_VISIT_PAUSE_MS,
-  minDrawDurationForWinnerCount,
   runDraw,
 } from "./raffle/drawController";
 import {
@@ -528,12 +527,7 @@ export default function App() {
             dispatch({ type: "CAT_STATE", catState: "WANDERING" });
           }
         },
-        onWinnerArrived: () => {
-          if (token === drawToken.current) {
-            dispatch({ type: "CAT_STATE", catState: "THINKING" });
-          }
-        },
-        onWinnerMarked: (id) => {
+        onWinnerArrived: (id) => {
           if (token === drawToken.current) {
             dispatch({ type: "WINNER_MARKED", id });
           }
@@ -669,14 +663,6 @@ export default function App() {
     session.winnerHandling,
     session.winnerCount,
   ]);
-
-  useEffect(() => {
-    if (session.state !== "READY") return;
-    const min = minDrawDurationForWinnerCount(session.winnerCount);
-    if (session.drawDurationMs < min) {
-      dispatch({ type: "SET_DURATION", durationMs: min });
-    }
-  }, [session.state, session.winnerCount, session.drawDurationMs]);
 
   // Restore an in-progress draw after a refresh and resume it with the same winners.
   useEffect(() => {
